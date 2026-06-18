@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "model": "claude-opus-4-7",
+  "sp": null,
+  "credit_price_usd": 2.0,
+  "session_id": "fixture-tools",
+  "disallowed_tools": [],
+  "usage": {
+    "input_tokens": 56700,
+    "output_tokens": 64,
+    "cache_creation_input_tokens": 44400,
+    "cache_read_input_tokens": 12300,
+    "credits": 0.3133,
+    "cost_usd": 0.6266
+  },
+  "use_by_model": {
+    "claude-opus-4-7": {
+      "input_tokens": 56700,
+      "output_tokens": 64,
+      "cache_creation_input_tokens": 44400,
+      "cache_read_input_tokens": 12300,
+      "credits": 0.3133,
+      "cost_usd": 0.6266
+    }
+  },
+  "tool_stats": {
+    "sql_execute": {
+      "calls": 1,
+      "total_ms": 220.0,
+      "last_ms": 220.0,
+      "cache_hits": 0,
+      "cache_misses": 1
+    }
+  },
+  "turn_count": 1,
+  "history": [
+    {
+      "role": "user",
+      "prompt": "Run a quick ski-ticket query for me.",
+      "ts": 1700000000.0,
+      "model": "claude-opus-4-7",
+      "mode": null
+    },
+    {
+      "role": "assistant",
+      "model": "claude-opus-4-7",
+      "content": [
+        {
+          "type": "thinking",
+          "thinking": "The user wants ski-ticket counts. I should query the sales table.",
+          "signature": ""
+        },
+        {
+          "type": "text",
+          "text": "Let me query that for you."
+        },
+        {
+          "type": "tool_use",
+          "id": "tu_demo",
+          "name": "sql_execute",
+          "input": {
+            "sql": "SELECT COUNT(*) FROM ski_tickets WHERE date >= DATEADD('month', -1, CURRENT_DATE())"
+          }
+        },
+        {
+          "type": "tool_result",
+          "tool_use_id": "tu_demo",
+          "is_error": false,
+          "content": "1 row(s) returned.\n\nCOUNT\n1234\n"
+        },
+        {
+          "type": "text",
+          "text": "Found 1,234 ski-ticket sales last month."
+        }
+      ]
+    }
+  ],
+  "mode": null
+}

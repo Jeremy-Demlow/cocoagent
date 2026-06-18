@@ -1,0 +1,9 @@
+project:
+  output-dir: _docs
+
+website:
+  title: "cocosdkagent"
+  site-url: "https://Jeremy-Demlow.github.io/cocosdkagent"
+  description: "claudette-style ergonomic wrapper around the Cortex Code Agent SDK."
+  repo-branch: main
+  repo-url: "https://github.com/Jeremy-Demlow/cocosdkagent"

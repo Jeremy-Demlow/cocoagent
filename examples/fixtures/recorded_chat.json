@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "model": "claude-opus-4-7",
+  "sp": null,
+  "credit_price_usd": 2.0,
+  "session_id": "fixture-session",
+  "usage": {
+    "input_tokens": 36779,
+    "output_tokens": 11,
+    "cache_creation_input_tokens": 36776,
+    "cache_read_input_tokens": 0,
+    "credits": 0.2278,
+    "cost_usd": 0.45561
+  },
+  "use_by_model": {
+    "claude-opus-4-7": {
+      "input_tokens": 36779,
+      "output_tokens": 11,
+      "cache_creation_input_tokens": 36776,
+      "cache_read_input_tokens": 0,
+      "credits": 0.2278,
+      "cost_usd": 0.45561
+    }
+  },
+  "tool_stats": {
+    "sql_execute": {
+      "calls": 2,
+      "total_ms": 350.0,
+      "last_ms": 200.0,
+      "cache_hits": 0,
+      "cache_misses": 2
+    }
+  },
+  "history": [
+    {
+      "role": "user",
+      "prompt": "Generate a Snowflake SQL ski-ticket query.",
+      "ts": 1700000000.0,
+      "model": "claude-opus-4-7",
+      "mode": null
+    },
+    {
+      "role": "assistant",
+      "model": "claude-opus-4-7",
+      "content": [
+        {
+          "type": "text",
+          "text": "I can help with Snowflake. What would you like to know?"
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "prompt": "Make it shorter.",
+      "ts": 1700000001.0,
+      "model": "claude-opus-4-7",
+      "mode": null
+    },
+    {
+      "role": "assistant",
+      "model": "claude-opus-4-7",
+      "content": [
+        {
+          "type": "thinking",
+          "thinking": "user wants ticket counts...",
+          "signature": ""
+        },
+        {
+          "type": "text",
+          "text": "Found 1,234 ski-ticket sales last month."
+        }
+      ]
+    }
+  ],
+  "mode": null
+}

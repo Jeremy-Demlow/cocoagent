@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cocosdkagent"
+dynamic = ["version"]
+description = "claudette-style ergonomic wrapper around the Cortex Code Agent SDK."
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "Apache-2.0"}
+authors = [{name = "Jeremy Demlow", email = "jeremy.demlow@snowflake.com"}]
+keywords = ["nbdev", "cortex", "snowflake", "agents", "claudette", "sdk"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+]
+dependencies = [
+    "cortex-code-agent-sdk>=1.0.2,<2.0.0",
+    "fastcore>=1.7",
+    "anyio",
+]
+
+[project.optional-dependencies]
+dev = ["nbdev>=2.3", "pytest", "ruff", "streamlit>=1.41", "pandas"]
+streamlit = ["streamlit>=1.41", "pandas"]
+
+[project.urls]
+Repository = "https://github.com/Jeremy-Demlow/cocoagent"
+Documentation = "https://Jeremy-Demlow.github.io/cocoagent/"
+
+[project.entry-points.nbdev]
+cocosdkagent = "cocosdkagent._modidx:d"
+
+[tool.setuptools.dynamic]
+version = {attr = "cocosdkagent.__version__"}
+
+[tool.setuptools.packages.find]
+include = ["cocosdkagent*"]
+
+[tool.nbdev]

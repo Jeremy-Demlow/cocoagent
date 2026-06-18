@@ -1,0 +1,6 @@
+include pyproject.toml
+include LICENSE
+include CONTRIBUTING.md
+include README.md
+include cocosdkagent/py.typed
+recursive-exclude * __pycache__
