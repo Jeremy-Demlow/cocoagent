@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.9.38">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="description" content="Claudette-style ergonomic wrapper around the Cortex Code Agent SDK.">
+
+<title>cocosdkagent</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-15634bcf2e68342d4ad2dfa704d543f6.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-3d242d70d41cd9edc5ebe4da1d712dc5.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+
+<link rel="stylesheet" href="styles.css">
+<meta property="og:title" content="cocosdkagent">
+<meta property="og:description" content="Claudette-style ergonomic wrapper around the Cortex Code Agent SDK.">
+<meta property="og:site_name" content="cocosdkagent">
+<meta name="twitter:title" content="cocosdkagent">
+<meta name="twitter:description" content="Claudette-style ergonomic wrapper around the Cortex Code Agent SDK.">
+<meta name="twitter:card" content="summary">
+</head>
+
+<body class="nav-sidebar floating nav-fixed quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="./index.html">
+    <span class="navbar-title">cocosdkagent</span>
+    </a>
+  </div>
+        <div class="quarto-navbar-tools tools-end">
+</div>
+          <div id="quarto-search" class="" title="Search"></div>
+      </div> <!-- /container-fluid -->
+    </nav>
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./index.html">cocosdkagent</a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text">cocosdkagent</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./core.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">core</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./toolloop.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">toolloop</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./async.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">async</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./cortex.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">cortex extras</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./showcase.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">04 — Showcase: a cost-aware, audited Snowflake analyst</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./custom_tools_today.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">06 – Custom tools today (stdio MCP recipe)</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#install" id="toc-install" class="nav-link active" data-scroll-target="#install">Install</a></li>
+  <li><a href="#token-reality-read-this-before-you-ship-to-prod" id="toc-token-reality-read-this-before-you-ship-to-prod" class="nav-link" data-scroll-target="#token-reality-read-this-before-you-ship-to-prod">Token reality (read this before you ship to prod)</a>
+  <ul class="collapse">
+  <li><a href="#what-does-not-save-tokens-verified-empirically" id="toc-what-does-not-save-tokens-verified-empirically" class="nav-link" data-scroll-target="#what-does-not-save-tokens-verified-empirically">What does NOT save tokens (verified empirically)</a></li>
+  <li><a href="#read-only-sql-guard-recipe" id="toc-read-only-sql-guard-recipe" class="nav-link" data-scroll-target="#read-only-sql-guard-recipe">Read-only / SQL guard recipe</a></li>
+  </ul></li>
+  <li><a href="#end-to-end-showcase-notebook" id="toc-end-to-end-showcase-notebook" class="nav-link" data-scroll-target="#end-to-end-showcase-notebook">End-to-end showcase notebook</a></li>
+  <li><a href="#open-questions-sdk-feedback" id="toc-open-questions-sdk-feedback" class="nav-link" data-scroll-target="#open-questions-sdk-feedback">Open questions / SDK feedback</a></li>
+  <li><a href="#getting-started" id="toc-getting-started" class="nav-link" data-scroll-target="#getting-started">Getting started</a></li>
+  <li><a href="#chat" id="toc-chat" class="nav-link" data-scroll-target="#chat">Chat</a>
+  <ul class="collapse">
+  <li><a href="#streaming" id="toc-streaming" class="nav-link" data-scroll-target="#streaming">Streaming</a></li>
+  <li><a href="#async" id="toc-async" class="nav-link" data-scroll-target="#async">Async</a></li>
+  </ul></li>
+  <li><a href="#tool-use" id="toc-tool-use" class="nav-link" data-scroll-target="#tool-use">Tool use</a></li>
+  <li><a href="#structured-data" id="toc-structured-data" class="nav-link" data-scroll-target="#structured-data">Structured data</a></li>
+  <li><a href="#hooks" id="toc-hooks" class="nav-link" data-scroll-target="#hooks">Hooks</a></li>
+  <li><a href="#subagents" id="toc-subagents" class="nav-link" data-scroll-target="#subagents">Subagents</a></li>
+  <li><a href="#skills-mcp" id="toc-skills-mcp" class="nav-link" data-scroll-target="#skills-mcp">Skills &amp; MCP</a></li>
+  <li><a href="#sandbox-fork" id="toc-sandbox-fork" class="nav-link" data-scroll-target="#sandbox-fork">Sandbox &amp; fork</a></li>
+  <li><a href="#what-we-keep-what-we-drop-vs-claudette" id="toc-what-we-keep-what-we-drop-vs-claudette" class="nav-link" data-scroll-target="#what-we-keep-what-we-drop-vs-claudette">What we keep / what we drop vs claudette</a></li>
+  <li><a href="#smoke-summary" id="toc-smoke-summary" class="nav-link" data-scroll-target="#smoke-summary">Smoke summary</a></li>
+  </ul>
+<div class="toc-actions"><ul><li><a href="https://github.com/Jeremy-Demlow/cocoagent/issues/new" class="toc-action"><i class="bi bi-github"></i>Report an issue</a></li></ul></div><div class="quarto-alternate-formats"><h2>Other Formats</h2><ul><li><a href="index.html.md"><i class="bi bi-file-code"></i>CommonMark</a></li></ul></div></nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">cocosdkagent</h1>
+</div>
+
+<div>
+  <div class="description">
+    Claudette-style ergonomic wrapper around the <a href="https://docs.snowflake.com/en/user-guide/cortex-code-agent-sdk/cortex-code-agent-sdk">Cortex Code Agent SDK</a>.
+  </div>
+</div>
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<!-- WARNING: THIS FILE WAS AUTOGENERATED! DO NOT EDIT! -->
+<blockquote class="blockquote">
+<p><strong>End-to-end demo</strong>: see <a href="./showcase.html"><code>nbs/04_showcase.ipynb</code></a> for a 10-cell walkthrough that combines <code>mode='code'</code> cost savings, custom Python tool ergonomics (pending SDK fix; see Known limitation below), <a href="https://Jeremy-Demlow.github.io/cocoagent/cortex.html#sql_read_only_guard"><code>sql_read_only_guard</code></a>, <a href="https://Jeremy-Demlow.github.io/cocoagent/cortex.html#audit_to_list"><code>audit_to_list</code></a>, and <a href="https://Jeremy-Demlow.github.io/cocoagent/core.html#chat.dump"><code>Chat.dump()</code></a> round-trip into a working “audited Snowflake analyst”.</p>
+</blockquote>
+<section id="install" class="level2">
+<h2 class="anchored" data-anchor-id="install">Install</h2>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode sh code-with-copy"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">pip</span> install cocosdkagent</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>You’ll also need:</p>
+<ol type="1">
+<li><p>The <a href="https://docs.snowflake.com/en/user-guide/cortex-code-agent-sdk/cortex-code-agent-sdk">Cortex Code CLI</a> on your <code>PATH</code>:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode sh code-with-copy"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="ex">curl</span> <span class="at">-LsS</span> https://ai.snowflake.com/static/cc-scripts/install.sh <span class="kw">|</span> <span class="fu">sh</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div></li>
+<li><p>A Snowflake connection in <code>~/.snowflake/connections.toml</code>. Examples in this notebook use a connection named <code>myconnection</code>; adjust to match yours.</p></li>
+</ol>
+<p>Pass <code>connection="myconnection"</code> to <code>Chat(...)</code> / <code>Client(...)</code> to pick a specific connection, or set <code>default_connection_name</code> in your TOML and let it auto-select.</p>
+<blockquote class="blockquote">
+<p><strong>End-to-end demo</strong>: For a complete 10-cell workflow that ties together <code>mode='code'</code> cost savings, custom Python tool ergonomics (pending SDK fix), <a href="https://Jeremy-Demlow.github.io/cocoagent/cortex.html#sql_read_only_guard"><code>sql_read_only_guard</code></a>, <a href="https://Jeremy-Demlow.github.io/cocoagent/cortex.html#audit_to_list"><code>audit_to_list</code></a>, multi-turn <code>chat.h</code>, and <a href="https://Jeremy-Demlow.github.io/cocoagent/core.html#chat.dump"><code>Chat.dump()</code></a> round-trips, see <strong><a href="04_showcase.html"><code>nbs/04_showcase.ipynb</code></a></strong>.</p>
+</blockquote>
+</section>
+<section id="token-reality-read-this-before-you-ship-to-prod" class="level2">
+<h2 class="anchored" data-anchor-id="token-reality-read-this-before-you-ship-to-prod">Token reality (read this before you ship to prod)</h2>
+<p>The Cortex Code CLI ships a heavy default system prompt: ~58k input tokens for <code>claude-opus-4-7</code>, ~41k for <code>model='auto'</code> — measured cold-cache on a one-token <code>"ping"</code> prompt with the latest CLI (1.0.84) and SDK (1.0.2).</p>
+<p>The <strong>only structural lever</strong> to reduce that is <code>mode='code'</code>:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>model</th>
+<th>mode</th>
+<th>input_tokens</th>
+<th>savings</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>'auto'</code></td>
+<td>(default)</td>
+<td>41,561</td>
+<td>baseline</td>
+</tr>
+<tr class="even">
+<td><code>'auto'</code></td>
+<td><code>'code'</code></td>
+<td><strong>14,831</strong></td>
+<td><strong>-64%</strong></td>
+</tr>
+<tr class="odd">
+<td><code>'claude-opus-4-7'</code></td>
+<td>(default)</td>
+<td>59,228</td>
+<td>baseline</td>
+</tr>
+<tr class="even">
+<td><code>'claude-opus-4-7'</code></td>
+<td><code>'code'</code></td>
+<td><strong>20,846</strong></td>
+<td><strong>-65%</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Cheapest practical config:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>chat <span class="op">=</span> Chat(model<span class="op">=</span><span class="st">'auto'</span>, mode<span class="op">=</span><span class="st">'code'</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<section id="what-does-not-save-tokens-verified-empirically" class="level3">
+<h3 class="anchored" data-anchor-id="what-does-not-save-tokens-verified-empirically">What does NOT save tokens (verified empirically)</h3>
+<ul>
+<li><code>tools=[]</code> — the SDK’s <code>tools=</code> kwarg is <strong>dead code</strong> at the transport layer (TODO at <code>cortex_code_agent_sdk/_internal/transport/subprocess_cli.py:141-165</code>). Setting it does nothing.</li>
+<li><code>disallowed_tools=[...]</code> — empirically a no-op for context size, even with wildcard <code>"*"</code>. The CLI ships all 44 tool schemas to the model regardless. The flag affects invocation permission, not the init payload.</li>
+</ul>
+</section>
+<section id="read-only-sql-guard-recipe" class="level3">
+<h3 class="anchored" data-anchor-id="read-only-sql-guard-recipe">Read-only / SQL guard recipe</h3>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> cortex_code_agent_sdk <span class="im">import</span> HookMatcher</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> cocosdkagent <span class="im">import</span> Chat, sql_read_only_guard, audit_to_list</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>audit: <span class="bu">list</span>[<span class="bu">dict</span>] <span class="op">=</span> []</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>chat <span class="op">=</span> Chat(</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    model<span class="op">=</span><span class="st">'auto'</span>, mode<span class="op">=</span><span class="st">'code'</span>,</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>    disallowed_tools<span class="op">=</span>[<span class="st">'Write'</span>,<span class="st">'Edit'</span>,<span class="st">'Bash'</span>],</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>    hooks<span class="op">=</span>{</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>        <span class="st">'PreToolUse'</span>:  [HookMatcher(matcher<span class="op">=</span><span class="st">'SQL'</span>,  hooks<span class="op">=</span>[sql_read_only_guard()], timeout<span class="op">=</span><span class="fl">10.0</span>)],</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>        <span class="st">'PostToolUse'</span>: [HookMatcher(matcher<span class="op">=</span><span class="va">None</span>,    hooks<span class="op">=</span>[audit_to_list(audit)],  timeout<span class="op">=</span><span class="fl">10.0</span>)],</span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>    },</span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Raw measurement matrices are kept in the internal probe notes; rerun the mode/tool probes before updating this table.</p>
+</section>
+</section>
+<section id="end-to-end-showcase-notebook" class="level2">
+<h2 class="anchored" data-anchor-id="end-to-end-showcase-notebook">End-to-end showcase notebook</h2>
+<p>For a 10-cell, real-world demo that ties together <code>mode='code'</code> cost savings, <a href="https://Jeremy-Demlow.github.io/cocoagent/cortex.html#sql_read_only_guard"><code>sql_read_only_guard</code></a>, <a href="https://Jeremy-Demlow.github.io/cocoagent/cortex.html#audit_to_list"><code>audit_to_list</code></a>, and <a href="https://Jeremy-Demlow.github.io/cocoagent/core.html#chat.dump"><code>Chat.dump()</code></a> round-trips into one Snowflake data-analyst workflow, see <a href="./showcase.html"><code>nbs/04_showcase.ipynb</code></a>.</p>
+<p>It walks: setup -&gt; custom tool ergonomics -&gt; 3 turns of analysis (one of which is blocked by the SQL guard) -&gt; structured audit table -&gt; cost summary -&gt; persist/reload -&gt; unified <code>chat.h</code> walk.</p>
+<blockquote class="blockquote">
+<p><strong>Known limitation (today).</strong> The “custom Python tool” turn does not actually fire end-to-end on the current Cortex Code CLI – <code>type:"sdk"</code> MCP servers (what <a href="core.html#tool_from_fn">[<code>tool_from_fn</code>](https://Jeremy-Demlow.github.io/cocoagent/core.html#tool_from_fn)</a> produces) are accepted on the command line and silently dropped before the model sees them. Live evidence: the internally archived SDK repro notebook. Working interim path: <a href="./custom_tools_today.html"><code>nbs/06_custom_tools_today.ipynb</code></a> (stdio MCP recipe). When the SDK fix lands, the recipe goes away and <code>tool_from_fn(my_func)</code> is the one-liner again.</p>
+</blockquote>
+</section>
+<section id="open-questions-sdk-feedback" class="level2">
+<h2 class="anchored" data-anchor-id="open-questions-sdk-feedback">Open questions / SDK feedback</h2>
+<p>While building the showcase we hit two reproducible behaviors that look like SDK / CLI issues rather than wrapper bugs. the internally archived SDK repro notebook demonstrates both using <strong>raw <code>cortex_code_agent_sdk</code> calls first</strong> (no <code>cocosdkagent</code> import), then mirrors them through <a href="https://Jeremy-Demlow.github.io/cocoagent/core.html#chat"><code>Chat</code></a> to confirm parity:</p>
+<ol type="1">
+<li>Custom tools registered via <code>create_sdk_mcp_server</code> are exposed to the model as <code>mcp__&lt;server&gt;__&lt;tool&gt;</code>, not <code>&lt;tool&gt;</code>. Prompts that name the friendly tool silently fail.</li>
+<li><code>extra_args={'mode':'code'}</code> biases the agent away from calling <code>sql_execute</code>, even though the tool is in the catalogue. The same prompt under <code>mode='standard'</code> works.</li>
+</ol>
+<p>Open the notebook, set <code>CONNECTION</code>, and run top-to-bottom to capture evidence to share with the SDK team.</p>
+</section>
+<section id="getting-started" class="level2">
+<h2 class="anchored" data-anchor-id="getting-started">Getting started</h2>
+<p><code>cocosdkagent</code> only exports the symbols you need, so <code>import *</code> is fine. The exports are: <a href="https://Jeremy-Demlow.github.io/cocoagent/core.html#chat"><code>Chat</code></a>, <a href="https://Jeremy-Demlow.github.io/cocoagent/async.html#asyncchat"><code>AsyncChat</code></a>, <a href="https://Jeremy-Demlow.github.io/cocoagent/core.html#client"><code>Client</code></a>, <a href="https://Jeremy-Demlow.github.io/cocoagent/async.html#asyncclient"><code>AsyncClient</code></a>, <a href="https://Jeremy-Demlow.github.io/cocoagent/core.html#message"><code>Message</code></a>, <a href="https://Jeremy-Demlow.github.io/cocoagent/core.html#usage"><code>Usage</code></a>, <code>models</code>, <code>tool</code>, <a href="https://Jeremy-Demlow.github.io/cocoagent/core.html#tool_from_fn"><code>tool_from_fn</code></a>, <code>create_sdk_mcp_server</code>, <a href="https://Jeremy-Demlow.github.io/cocoagent/cortex.html#agent"><code>Agent</code></a>, <a href="https://Jeremy-Demlow.github.io/cocoagent/cortex.html#audit_log"><code>audit_log</code></a>, <a href="https://Jeremy-Demlow.github.io/cocoagent/cortex.html#block_tools"><code>block_tools</code></a>, <a href="https://Jeremy-Demlow.github.io/cocoagent/core.html#list_mcps"><code>list_mcps</code></a>, <a href="https://Jeremy-Demlow.github.io/cocoagent/core.html#list_mcps_detailed"><code>list_mcps_detailed</code></a>, <a href="https://Jeremy-Demlow.github.io/cocoagent/core.html#list_skills"><code>list_skills</code></a>, <a href="https://Jeremy-Demlow.github.io/cocoagent/core.html#list_skills_detailed"><code>list_skills_detailed</code></a>, plus the typed stream-delta classes (<a href="https://Jeremy-Demlow.github.io/cocoagent/core.html#textdelta"><code>TextDelta</code></a>, <a href="https://Jeremy-Demlow.github.io/cocoagent/core.html#thinkingdelta"><code>ThinkingDelta</code></a>, <a href="https://Jeremy-Demlow.github.io/cocoagent/core.html#toolusestart"><code>ToolUseStart</code></a>, <a href="https://Jeremy-Demlow.github.io/cocoagent/core.html#tooluseinputdelta"><code>ToolUseInputDelta</code></a>, <a href="https://Jeremy-Demlow.github.io/cocoagent/core.html#tooluseend"><code>ToolUseEnd</code></a>).</p>
+<blockquote class="blockquote">
+<p><strong>Default behaviour: zero MCPs, zero skills auto-load.</strong> cocosdkagent synthesizes a per-Chat <code>SNOWFLAKE_HOME</code> tempdir with an empty <code>cortex/mcp.json</code>, while symlinking everything else from your real <code>~/.snowflake/</code> (connections, OAuth caches, skills.json) so authentication and skills still work. Plain <code>Chat(connection='myconnection')</code> will <strong>not</strong> trigger an Atlassian / GitHub / etc. OAuth prompt even if those are in your <code>mcp.json</code>.</p>
+<p>Three ways to opt in: - <code>mcp=True</code> — keep the real home; load every MCP you’ve configured - <code>mcp=['atlassian', 'glean_default']</code> — synthesize with just those servers - <code>env={'SNOWFLAKE_HOME': '/your/path'}</code> — explicit override skips synthesis entirely</p>
+<p>Same for skills: <code>skills=True</code> to load all, <code>skills=['my-skill']</code> to cherry-pick by name.</p>
+</blockquote>
+<div id="15406b35" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> cocosdkagent <span class="im">import</span> <span class="op">*</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>models</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<pre><code>['auto',
+ 'claude-opus-4-7',
+ 'claude-opus-4-6',
+ 'claude-opus-4-5',
+ 'claude-sonnet-4-6',
+ 'claude-sonnet-4-5',
+ 'claude-4-sonnet',
+ 'openai-gpt-5.5',
+ 'openai-gpt-5.4',
+ 'openai-gpt-5.2']</code></pre>
+</div>
+</div>
+</section>
+<section id="chat" class="level2">
+<h2 class="anchored" data-anchor-id="chat">Chat</h2>
+<p>The headline class. Sync, stateful, multi-turn — same API style as claudette’s <a href="https://Jeremy-Demlow.github.io/cocoagent/core.html#chat"><code>Chat</code></a>. Pass <code>sp=</code> for a system prompt and <code>connection=</code> for the Snowflake connection name.</p>
+<p><code>chat("prompt")</code> returns a <a href="https://Jeremy-Demlow.github.io/cocoagent/core.html#message"><code>Message</code></a> object. In a notebook, the Message renders as the assistant’s text up front, with model / usage / raw repr collapsed in a <code>&lt;details&gt;</code> block.</p>
+<div id="b443566a" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>chat <span class="op">=</span> Chat(model<span class="op">=</span><span class="st">'auto'</span>, sp<span class="op">=</span><span class="st">'You are a helpful and concise assistant.'</span>, connection<span class="op">=</span><span class="st">'myconnection'</span>, no_mcp<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>chat(<span class="st">"I'm Jeremy. Reply with one short sentence."</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div id="db3b7081" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>chat(<span class="st">"What's my name?"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div id="0d4a4ac2" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>chat.use   <span class="co"># In, Out, cache tokens, total tokens, cost USD — accumulated across all turns</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<section id="streaming" class="level3">
+<h3 class="anchored" data-anchor-id="streaming">Streaming</h3>
+<p>Pass <code>include_partial_messages=True</code> at construction time and <code>stream=True</code> on the call. You get an iterator of typed deltas — <a href="https://Jeremy-Demlow.github.io/cocoagent/core.html#textdelta"><code>TextDelta</code></a>, <a href="https://Jeremy-Demlow.github.io/cocoagent/core.html#thinkingdelta"><code>ThinkingDelta</code></a>, <a href="https://Jeremy-Demlow.github.io/cocoagent/core.html#toolusestart"><code>ToolUseStart</code></a>, etc. — instead of a single final <a href="https://Jeremy-Demlow.github.io/cocoagent/core.html#message"><code>Message</code></a>.</p>
+<div id="50bb29cf" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>chat <span class="op">=</span> Chat(include_partial_messages<span class="op">=</span><span class="va">True</span>, connection<span class="op">=</span><span class="st">'myconnection'</span>, no_mcp<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> d <span class="kw">in</span> chat(<span class="st">'Write a one-line haiku about Snowflake.'</span>, stream<span class="op">=</span><span class="va">True</span>):</span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="bu">isinstance</span>(d, TextDelta): <span class="bu">print</span>(d.text, end<span class="op">=</span><span class="st">''</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="async" class="level3">
+<h3 class="anchored" data-anchor-id="async">Async</h3>
+<p>When you’re already inside an async context (FastAPI, async Streamlit, parallel agents), use <a href="https://Jeremy-Demlow.github.io/cocoagent/async.html#asyncchat"><code>AsyncChat</code></a> directly to skip the sync bridge. Same <a href="https://Jeremy-Demlow.github.io/cocoagent/core.html#message"><code>Message</code></a> / <a href="https://Jeremy-Demlow.github.io/cocoagent/core.html#usage"><code>Usage</code></a> / <code>.h</code> surface as <a href="https://Jeremy-Demlow.github.io/cocoagent/core.html#chat"><code>Chat</code></a>.</p>
+<div id="d943f068" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>chat <span class="op">=</span> AsyncChat(connection<span class="op">=</span><span class="st">'myconnection'</span>, no_mcp<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="cf">await</span> chat(<span class="st">"I'm Jeremy. Reply with one short sentence."</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+</section>
+<section id="tool-use" class="level2">
+<h2 class="anchored" data-anchor-id="tool-use">Tool use</h2>
+<p>The Cortex CLI ships with <code>Read</code>, <code>Write</code>, <code>Edit</code>, <code>Bash</code>, <code>Glob</code>, <code>Grep</code>, and <code>SQL</code> built in — usable with no setup. To add <strong>your own</strong> tool, write a plain Python function with type-hinted parameters and <code># inline comments</code>. cocosdkagent uses <code>fastcore.docments</code> to parse the comments into a JSON Schema, then registers the function as an in-process MCP tool.</p>
+<p><code>chat.toolloop(prompt)</code> yields each step (assistant message, tool call, tool result, repeat) so you can see the agent’s reasoning trace in a notebook.</p>
+<blockquote class="blockquote">
+<p><strong>Known limitation.</strong> <a href="core.html#tool_from_fn">[<code>tool_from_fn</code>](https://Jeremy-Demlow.github.io/cocoagent/core.html#tool_from_fn)</a> builds a <code>type:"sdk"</code> MCP entry which the current Cortex Code CLI does not load into the model’s catalogue. The cell below documents the API ergonomics; until the SDK fix lands the tool will not actually fire end-to-end. For the working interim path see <a href="./custom_tools_today.html"><code>nbs/06_custom_tools_today.ipynb</code></a> (stdio MCP recipe). DELETE-WHEN: CLI loads <code>type:"sdk"</code> MCP entries.</p>
+</blockquote>
+<div id="4f4e43d0" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> sums(</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    a:<span class="bu">int</span>,  <span class="co"># First thing to sum</span></span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>    b:<span class="bu">int</span><span class="op">=</span><span class="dv">1</span> <span class="co"># Second thing to sum</span></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>) <span class="op">-&gt;</span> <span class="bu">int</span>: <span class="co"># The sum of the inputs</span></span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>    <span class="co">"Adds a + b."</span></span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="ss">f'Finding the sum of </span><span class="sc">{</span>a<span class="sc">}</span><span class="ss"> and </span><span class="sc">{</span>b<span class="sc">}</span><span class="ss">'</span>)</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> a <span class="op">+</span> b</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div id="2e80bdb9" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>chat <span class="op">=</span> Chat(sp<span class="op">=</span><span class="st">'Always use the sums tool when math is needed.'</span>, tools<span class="op">=</span>[sums], connection<span class="op">=</span><span class="st">'myconnection'</span>, no_mcp<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> o <span class="kw">in</span> chat.toolloop(<span class="st">'What is 604542 + 6458932?'</span>): display(o)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="structured-data" class="level2">
+<h2 class="anchored" data-anchor-id="structured-data">Structured data</h2>
+<p>If you just want JSON back from a one-shot prompt, use <a href="https://Jeremy-Demlow.github.io/cocoagent/core.html#client.structured"><code>Client.structured</code></a>. Pass either a JSON-Schema dict or a Python class with type-hinted <code>__init__</code> parameters — we infer the schema either way.</p>
+<div id="aa3517bd" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> President:</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    <span class="co">"Information about a US president"</span></span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>, first:<span class="bu">str</span>, last:<span class="bu">str</span>, years_in_office:<span class="bu">str</span>, birthplace:<span class="bu">str</span>): <span class="cf">pass</span></span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>cli <span class="op">=</span> Client(connection<span class="op">=</span><span class="st">'myconnection'</span>, no_mcp<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>cli.structured(<span class="st">'Provide key information about the 3rd US president.'</span>, President)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="hooks" class="level2">
+<h2 class="anchored" data-anchor-id="hooks">Hooks</h2>
+<p>The Cortex agent fires 10 lifecycle events you can hook into: <code>PreToolUse</code>, <code>PostToolUse</code>, <code>PostToolUseFailure</code>, <code>UserPromptSubmit</code>, <code>Stop</code>, <code>SubagentStop</code>, <code>PreCompact</code>, <code>Notification</code>, <code>SubagentStart</code>, <code>PermissionRequest</code>. Use <code>@chat.on(event, matcher=...)</code> to subscribe — sync functions are auto-wrapped to async, and a plain <code>True</code> / <code>False</code> return becomes <code>{"continue_": ...}</code>.</p>
+<div id="9ad53961" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>chat <span class="op">=</span> Chat(connection<span class="op">=</span><span class="st">'myconnection'</span>, no_mcp<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a><span class="at">@chat.on</span>(<span class="st">'PreToolUse'</span>, matcher<span class="op">=</span><span class="st">'Bash'</span>)</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> gate(inp, tool_use_id, ctx):</span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">'about to run Bash:'</span>, inp.get(<span class="st">'tool_input'</span>))</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="va">True</span></span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a><span class="co"># Or use a built-in recipe:</span></span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a>chat2 <span class="op">=</span> Chat(hooks<span class="op">=</span>{<span class="st">'PreToolUse'</span>: [block_tools([<span class="st">'Bash'</span>])]}, connection<span class="op">=</span><span class="st">'myconnection'</span>, no_mcp<span class="op">=</span><span class="va">True</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="subagents" class="level2">
+<h2 class="anchored" data-anchor-id="subagents">Subagents</h2>
+<p>Subagents are purpose-built helpers the main agent can dispatch tasks to. Define one with <code>Agent(...)</code> and pass it via <code>Chat(agents=...)</code>.</p>
+<div id="d428ee54" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>reviewer <span class="op">=</span> Agent(description<span class="op">=</span><span class="st">'Code reviewer'</span>, prompt<span class="op">=</span><span class="st">'Review code for bugs and style.'</span>, tools<span class="op">=</span>[<span class="st">'Read'</span>,<span class="st">'Grep'</span>])</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>chat <span class="op">=</span> Chat(agents<span class="op">=</span>{<span class="st">'reviewer'</span>: reviewer}, connection<span class="op">=</span><span class="st">'myconnection'</span>, no_mcp<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>chat(<span class="st">'Use the reviewer subagent to look for bugs in /tmp/example.py'</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="skills-mcp" class="level2">
+<h2 class="anchored" data-anchor-id="skills-mcp">Skills &amp; MCP</h2>
+<p><code>mcp=</code> and <code>skills=</code> are first-class kwargs on <a href="https://Jeremy-Demlow.github.io/cocoagent/core.html#chat"><code>Chat</code></a> / <a href="https://Jeremy-Demlow.github.io/cocoagent/core.html#client"><code>Client</code></a> / <a href="https://Jeremy-Demlow.github.io/cocoagent/async.html#asyncchat"><code>AsyncChat</code></a> / <a href="https://Jeremy-Demlow.github.io/cocoagent/async.html#asyncclient"><code>AsyncClient</code></a>. Use them to cherry-pick servers and skills from your Cortex CLI config without writing dict boilerplate.</p>
+<p><a href="https://Jeremy-Demlow.github.io/cocoagent/core.html#list_mcps"><code>list_mcps()</code></a> / <a href="https://Jeremy-Demlow.github.io/cocoagent/core.html#list_skills"><code>list_skills()</code></a> discover what’s available across user (<code>~/.snowflake/cortex/...</code>) and project (<code>./.snowflake/cortex/...</code>, walked from cwd) configs.</p>
+<blockquote class="blockquote">
+<p><strong>No surprise OAuth.</strong> By default cocosdkagent runs each Chat under a synthetic <code>SNOWFLAKE_HOME</code> (a tempdir with a curated <code>cortex/mcp.json</code>). Connections, OAuth caches, and <code>skills.json</code> are symlinked through, so authentication and skills work normally. Only the MCP server list changes. To restore the full real home, pass <code>mcp=True</code>. To cherry-pick, pass <code>mcp=['name1', 'name2']</code>. To explicitly skip the synthesis hack, pass <code>env={'SNOWFLAKE_HOME': '/your/own/path'}</code>.</p>
+</blockquote>
+<div id="97ff86b2" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">'MCPs configured:'</span>, list_mcps())</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">'Skills configured:'</span>, list_skills())</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div id="d86463a9" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb18"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Cherry-pick: only Atlassian attaches; nothing else from mcp.json</span></span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>chat <span class="op">=</span> Chat(mcp<span class="op">=</span>[<span class="st">'atlassian'</span>], connection<span class="op">=</span><span class="st">'myconnection'</span>)</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>chat(<span class="st">'What Jira issues are assigned to me?'</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div id="2a344352" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Load by name; cocosdkagent resolves the path and adds 'user' to setting_sources</span></span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>chat <span class="op">=</span> Chat(skills<span class="op">=</span>[<span class="st">'account-deep-dive-deck-v2'</span>], connection<span class="op">=</span><span class="st">'myconnection'</span>)</span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Combine MCP + skills + custom Python tool in one constructor</span></span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> add(a:<span class="bu">int</span>, b:<span class="bu">int</span>) <span class="op">-&gt;</span> <span class="bu">int</span>:</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>    <span class="co">"Add two numbers."</span></span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> a <span class="op">+</span> b</span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a>chat <span class="op">=</span> Chat(mcp<span class="op">=</span>[<span class="st">'atlassian'</span>], skills<span class="op">=</span>[<span class="st">'my-skill'</span>], tools<span class="op">=</span>[add], connection<span class="op">=</span><span class="st">'myconnection'</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="sandbox-fork" class="level2">
+<h2 class="anchored" data-anchor-id="sandbox-fork">Sandbox &amp; fork</h2>
+<p><code>Chat(sandbox=True)</code> runs the agent in Snowflake’s server-side sandbox, isolating Bash/file operations from your local machine. <code>chat.fork()</code> branches the conversation into a new session id so you can explore alternate paths without polluting the original.</p>
+<div id="c9448960" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb20"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>chat <span class="op">=</span> Chat(sandbox<span class="op">=</span><span class="va">True</span>, connection<span class="op">=</span><span class="st">'myconnection'</span>, no_mcp<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>chat(<span class="st">'Hello from the sandbox.'</span>)</span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>new_session_id <span class="op">=</span> chat.fork()</span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">'forked to:'</span>, new_session_id)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="what-we-keep-what-we-drop-vs-claudette" class="level2">
+<h2 class="anchored" data-anchor-id="what-we-keep-what-we-drop-vs-claudette">What we keep / what we drop vs claudette</h2>
+<p>We mirror claudette’s idioms wherever they apply: <a href="https://Jeremy-Demlow.github.io/cocoagent/core.html#chat"><code>Chat</code></a>, <a href="https://Jeremy-Demlow.github.io/cocoagent/core.html#client"><code>Client</code></a>, <code>chat.use</code>, <code>chat.h</code>, <code>chat.toolloop</code>, <code>cli.structured</code>, <a href="https://Jeremy-Demlow.github.io/cocoagent/async.html#asyncchat"><code>AsyncChat</code></a>, docments-driven tool authoring.</p>
+<p>We drop the bits that don’t translate to Cortex: prefill (no CLI surface), inline image bytes (not in stream-json), <code>mk_msg(cache=True)</code> (no cache control in the agent loop), <code>search_conf()</code> and <code>text_editor_conf</code> (Cortex ships its own <code>Read</code>/<code>Write</code>/<code>Edit</code>/<code>Bash</code>/<code>Glob</code>/<code>Grep</code>/<code>SQL</code> tools by default).</p>
+<p>We add: <code>@chat.on(event)</code> hook decorator (10 events), <code>Agent(...)</code> subagents, <code>Chat(sandbox=True)</code>, <code>chat.fork()</code>, and <code>chat.mcp_status</code> / <code>toggle_mcp</code> / <code>reconnect_mcp</code> for live MCP control.</p>
+</section>
+<section id="smoke-summary" class="level2">
+<h2 class="anchored" data-anchor-id="smoke-summary">Smoke summary</h2>
+<p>Open this notebook in JupyterLab/VS Code with the <code>cocosdkagent (.venv)</code> kernel and run the cell below to live-validate every major feature against your Snowflake connection. The checks are:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>#</th>
+<th>Check</th>
+<th>Tests</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td>basic <a href="https://Jeremy-Demlow.github.io/cocoagent/core.html#chat"><code>Chat</code></a> round-trip</td>
+<td>sync, system prompt, history accumulation</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>usage + cost tracking</td>
+<td><code>chat.use</code> accumulates across turns, <code>cost_usd &gt; 0</code></td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td>tool authoring (API only)</td>
+<td><a href="https://Jeremy-Demlow.github.io/cocoagent/core.html#tool_from_fn"><code>tool_from_fn</code></a>, <code>chat.toolloop</code> – the loop runs but the tool will not fire today (see Known limitation)</td>
+</tr>
+<tr class="even">
+<td>4</td>
+<td>structured output</td>
+<td><code>Client.structured(prompt, class)</code></td>
+</tr>
+<tr class="odd">
+<td>5</td>
+<td>hook decorator</td>
+<td><code>@chat.on('PreToolUse')</code> registers without error</td>
+</tr>
+<tr class="even">
+<td>6</td>
+<td>sandbox flag</td>
+<td><code>Chat(sandbox=True)</code> constructs</td>
+</tr>
+</tbody>
+</table>
+<p>Every check prints <code>[PASS]</code> / <code>[FAIL]</code> with a short note. If a check fails, that area is what to investigate first.</p>
+<div id="b089aa80" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb21"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>results <span class="op">=</span> []</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> check(label, fn):</span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">try</span>:</span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>        fn()</span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>        results.append((<span class="st">'PASS'</span>, label, <span class="st">''</span>))</span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f'[PASS] </span><span class="sc">{</span>label<span class="sc">}</span><span class="ss">'</span>)</span>
+<span id="cb21-8"><a href="#cb21-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">except</span> <span class="pp">Exception</span> <span class="im">as</span> e:</span>
+<span id="cb21-9"><a href="#cb21-9" aria-hidden="true" tabindex="-1"></a>        results.append((<span class="st">'FAIL'</span>, label, <span class="bu">repr</span>(e)))</span>
+<span id="cb21-10"><a href="#cb21-10" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f'[FAIL] </span><span class="sc">{</span>label<span class="sc">}</span><span class="ss">: </span><span class="sc">{</span>e<span class="sc">!r}</span><span class="ss">'</span>)</span>
+<span id="cb21-11"><a href="#cb21-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-12"><a href="#cb21-12" aria-hidden="true" tabindex="-1"></a><span class="co"># 1. basic round-trip</span></span>
+<span id="cb21-13"><a href="#cb21-13" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> t1():</span>
+<span id="cb21-14"><a href="#cb21-14" aria-hidden="true" tabindex="-1"></a>    c <span class="op">=</span> Chat(sp<span class="op">=</span><span class="st">'Reply with one short sentence.'</span>, connection<span class="op">=</span><span class="st">'myconnection'</span>, no_mcp<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb21-15"><a href="#cb21-15" aria-hidden="true" tabindex="-1"></a>    r <span class="op">=</span> c(<span class="st">"Say hi."</span>)</span>
+<span id="cb21-16"><a href="#cb21-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> r <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span> <span class="kw">and</span> <span class="bu">len</span>(r.text) <span class="op">&gt;</span> <span class="dv">0</span></span>
+<span id="cb21-17"><a href="#cb21-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">len</span>(c.h) <span class="op">==</span> <span class="dv">1</span></span>
+<span id="cb21-18"><a href="#cb21-18" aria-hidden="true" tabindex="-1"></a>    c.close()</span>
+<span id="cb21-19"><a href="#cb21-19" aria-hidden="true" tabindex="-1"></a>check(<span class="st">'1. basic Chat round-trip'</span>, t1)</span>
+<span id="cb21-20"><a href="#cb21-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-21"><a href="#cb21-21" aria-hidden="true" tabindex="-1"></a><span class="co"># 2. usage accumulates</span></span>
+<span id="cb21-22"><a href="#cb21-22" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> t2():</span>
+<span id="cb21-23"><a href="#cb21-23" aria-hidden="true" tabindex="-1"></a>    c <span class="op">=</span> Chat(sp<span class="op">=</span><span class="st">'Reply with one short sentence.'</span>, connection<span class="op">=</span><span class="st">'myconnection'</span>, no_mcp<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb21-24"><a href="#cb21-24" aria-hidden="true" tabindex="-1"></a>    c(<span class="st">'Hi.'</span>)<span class="op">;</span> c(<span class="st">'Hi again.'</span>)</span>
+<span id="cb21-25"><a href="#cb21-25" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> c.use.total <span class="op">&gt;</span> <span class="dv">0</span></span>
+<span id="cb21-26"><a href="#cb21-26" aria-hidden="true" tabindex="-1"></a>    c.close()</span>
+<span id="cb21-27"><a href="#cb21-27" aria-hidden="true" tabindex="-1"></a>check(<span class="st">'2. usage + cost accumulate'</span>, t2)</span>
+<span id="cb21-28"><a href="#cb21-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-29"><a href="#cb21-29" aria-hidden="true" tabindex="-1"></a><span class="co"># 3. tool authoring + toolloop</span></span>
+<span id="cb21-30"><a href="#cb21-30" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> t3():</span>
+<span id="cb21-31"><a href="#cb21-31" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> add(a:<span class="bu">int</span>,  <span class="co"># first</span></span>
+<span id="cb21-32"><a href="#cb21-32" aria-hidden="true" tabindex="-1"></a>            b:<span class="bu">int</span><span class="op">=</span><span class="dv">1</span> <span class="co"># second</span></span>
+<span id="cb21-33"><a href="#cb21-33" aria-hidden="true" tabindex="-1"></a>           ) <span class="op">-&gt;</span> <span class="bu">int</span>: <span class="co"># sum</span></span>
+<span id="cb21-34"><a href="#cb21-34" aria-hidden="true" tabindex="-1"></a>        <span class="co">"Adds a and b."</span></span>
+<span id="cb21-35"><a href="#cb21-35" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> a <span class="op">+</span> b</span>
+<span id="cb21-36"><a href="#cb21-36" aria-hidden="true" tabindex="-1"></a>    c <span class="op">=</span> Chat(sp<span class="op">=</span><span class="st">'Always use the add tool when math is needed.'</span>, tools<span class="op">=</span>[add], connection<span class="op">=</span><span class="st">'myconnection'</span>, no_mcp<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb21-37"><a href="#cb21-37" aria-hidden="true" tabindex="-1"></a>    steps <span class="op">=</span> <span class="bu">list</span>(c.toolloop(<span class="st">'What is 7 + 35?'</span>))</span>
+<span id="cb21-38"><a href="#cb21-38" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">any</span>(<span class="bu">isinstance</span>(s, Message) <span class="cf">for</span> s <span class="kw">in</span> steps)</span>
+<span id="cb21-39"><a href="#cb21-39" aria-hidden="true" tabindex="-1"></a>    c.close()</span>
+<span id="cb21-40"><a href="#cb21-40" aria-hidden="true" tabindex="-1"></a>check(<span class="st">'3. tool authoring + toolloop'</span>, t3)</span>
+<span id="cb21-41"><a href="#cb21-41" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-42"><a href="#cb21-42" aria-hidden="true" tabindex="-1"></a><span class="co"># 4. structured output</span></span>
+<span id="cb21-43"><a href="#cb21-43" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> t4():</span>
+<span id="cb21-44"><a href="#cb21-44" aria-hidden="true" tabindex="-1"></a>    <span class="kw">class</span> Pres:</span>
+<span id="cb21-45"><a href="#cb21-45" aria-hidden="true" tabindex="-1"></a>        <span class="co">"US president info"</span></span>
+<span id="cb21-46"><a href="#cb21-46" aria-hidden="true" tabindex="-1"></a>        <span class="kw">def</span> <span class="fu">__init__</span>(<span class="va">self</span>, first:<span class="bu">str</span>, last:<span class="bu">str</span>): <span class="cf">pass</span></span>
+<span id="cb21-47"><a href="#cb21-47" aria-hidden="true" tabindex="-1"></a>    cli <span class="op">=</span> Client(connection<span class="op">=</span><span class="st">'myconnection'</span>, no_mcp<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb21-48"><a href="#cb21-48" aria-hidden="true" tabindex="-1"></a>    out <span class="op">=</span> cli.structured(<span class="st">'Provide info about the 1st US president.'</span>, Pres)</span>
+<span id="cb21-49"><a href="#cb21-49" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> out <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span></span>
+<span id="cb21-50"><a href="#cb21-50" aria-hidden="true" tabindex="-1"></a>check(<span class="st">'4. structured output'</span>, t4)</span>
+<span id="cb21-51"><a href="#cb21-51" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-52"><a href="#cb21-52" aria-hidden="true" tabindex="-1"></a><span class="co"># 5. hook decorator (pre-connect, no live call)</span></span>
+<span id="cb21-53"><a href="#cb21-53" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> t5():</span>
+<span id="cb21-54"><a href="#cb21-54" aria-hidden="true" tabindex="-1"></a>    c <span class="op">=</span> Chat(connection<span class="op">=</span><span class="st">'myconnection'</span>, no_mcp<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb21-55"><a href="#cb21-55" aria-hidden="true" tabindex="-1"></a>    <span class="at">@c.on</span>(<span class="st">'PreToolUse'</span>, matcher<span class="op">=</span><span class="st">'Bash'</span>)</span>
+<span id="cb21-56"><a href="#cb21-56" aria-hidden="true" tabindex="-1"></a>    <span class="kw">def</span> gate(inp, tid, ctx): <span class="cf">return</span> <span class="va">True</span></span>
+<span id="cb21-57"><a href="#cb21-57" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> c._session.options.hooks <span class="kw">and</span> <span class="st">'PreToolUse'</span> <span class="kw">in</span> c._session.options.hooks</span>
+<span id="cb21-58"><a href="#cb21-58" aria-hidden="true" tabindex="-1"></a>    c.close()</span>
+<span id="cb21-59"><a href="#cb21-59" aria-hidden="true" tabindex="-1"></a>check(<span class="st">'5. hook decorator registers (pre-connect)'</span>, t5)</span>
+<span id="cb21-60"><a href="#cb21-60" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-61"><a href="#cb21-61" aria-hidden="true" tabindex="-1"></a><span class="co"># 6. sandbox flag</span></span>
+<span id="cb21-62"><a href="#cb21-62" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> t6():</span>
+<span id="cb21-63"><a href="#cb21-63" aria-hidden="true" tabindex="-1"></a>    c <span class="op">=</span> Chat(sandbox<span class="op">=</span><span class="va">True</span>, connection<span class="op">=</span><span class="st">'myconnection'</span>, no_mcp<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb21-64"><a href="#cb21-64" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> c._session.options.snowflake_sandbox <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span></span>
+<span id="cb21-65"><a href="#cb21-65" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> c._session.options.snowflake_sandbox.enabled <span class="kw">is</span> <span class="va">True</span></span>
+<span id="cb21-66"><a href="#cb21-66" aria-hidden="true" tabindex="-1"></a>    c.close()</span>
+<span id="cb21-67"><a href="#cb21-67" aria-hidden="true" tabindex="-1"></a>check(<span class="st">'6. sandbox flag'</span>, t6)</span>
+<span id="cb21-68"><a href="#cb21-68" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-69"><a href="#cb21-69" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>()</span>
+<span id="cb21-70"><a href="#cb21-70" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">'Summary:'</span>, <span class="bu">sum</span>(<span class="dv">1</span> <span class="cf">for</span> r <span class="kw">in</span> results <span class="cf">if</span> r[<span class="dv">0</span>]<span class="op">==</span><span class="st">'PASS'</span>), <span class="st">'passed,'</span>,</span>
+<span id="cb21-71"><a href="#cb21-71" aria-hidden="true" tabindex="-1"></a>      <span class="bu">sum</span>(<span class="dv">1</span> <span class="cf">for</span> r <span class="kw">in</span> results <span class="cf">if</span> r[<span class="dv">0</span>]<span class="op">==</span><span class="st">'FAIL'</span>), <span class="st">'failed,'</span>, <span class="bu">len</span>(results), <span class="st">'total'</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/Jeremy-Demlow\.github\.io\/cocoagent");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+</div> <!-- /content -->
+
+
+
+
+<footer class="footer"><div class="nav-footer"><div class="nav-footer-center"><div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/Jeremy-Demlow/cocoagent/issues/new" class="toc-action"><i class="bi bi-github"></i>Report an issue</a></li></ul></div></div></div></footer></body></html>

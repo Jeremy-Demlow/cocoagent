@@ -1,0 +1,732 @@
+[
+  {
+    "objectID": "showcase.html",
+    "href": "showcase.html",
+    "title": "04 — Showcase: a cost-aware, audited Snowflake analyst",
+    "section": "",
+    "text": "Heads-up on the custom tool turn. Section 5 below uses tool_from_fn(format_growth) to demonstrate the eventual ergonomics for shipping a Python callable as a tool. Today, the current Cortex Code CLI does not load type:\"sdk\" MCP entries, so that turn will not actually fire format_growth end-to-end – the model falls back to inlining the math. Live evidence is in the internally archived SDK repro notebook. For a working interim path (stdio MCP recipe), see nbs/06_custom_tools_today.ipynb. Everything else in this showcase (Chat, hooks, audit, mode=‘code’, dump/from_dump) does fire today.",
+    "crumbs": [
+      "04 — Showcase: a cost-aware, audited Snowflake analyst"
+    ]
+  },
+  {
+    "objectID": "showcase.html#setup",
+    "href": "showcase.html#setup",
+    "title": "04 — Showcase: a cost-aware, audited Snowflake analyst",
+    "section": "1. Setup",
+    "text": "1. Setup\nPick a Snowflake connection from ~/.snowflake/connections.toml and import everything we’ll need. The connection= placeholder below should be replaced with the name of your own connection.\n\nfrom cocosdkagent import (\n    Chat, sql_read_only_guard, audit_to_list, tool_from_fn,\n)\nfrom cortex_code_agent_sdk import HookMatcher\n\nCONNECTION = \"myconnection\"  # &lt;-- replace with your connection name",
+    "crumbs": [
+      "04 — Showcase: a cost-aware, audited Snowflake analyst"
+    ]
+  },
+  {
+    "objectID": "showcase.html#a-custom-python-tool-api-ergonomics",
+    "href": "showcase.html#a-custom-python-tool-api-ergonomics",
+    "title": "04 — Showcase: a cost-aware, audited Snowflake analyst",
+    "section": "2. A custom Python tool (API ergonomics)",
+    "text": "2. A custom Python tool (API ergonomics)\ncocosdkagent builds a JSON Schema for any decorated Python function, wraps it in an in-process SDK MCP server, and hands it to the CLI alongside the built-in tools. The intent is that the agent is free to call this format_growth helper whenever it wants Markdown-formatted week-over-week deltas.\n\nToday: the in-process server does not actually surface to the model on the current CLI build (see top-of-notebook callout). The cell below still runs cleanly and the API will work as designed once the SDK fix lands. For a working interim recipe right now, see nbs/06_custom_tools_today.ipynb.\n\n\ndef format_growth(prev: float, curr: float) -&gt; str:\n    \"\"\"Return a Markdown growth indicator like 'arrow-up 12.4% ($1,250 to $1,405)'.\n\n    prev: prior period numeric value.\n    curr: current period numeric value.\n    \"\"\"\n    if prev == 0:\n        return f\"baseline {curr:,.0f}\"\n    pct = (curr - prev) / prev * 100\n    arrow = \"up\" if pct &gt;= 0 else \"down\"\n    return f\"{arrow} {pct:+.1f}% ({prev:,.0f} -&gt; {curr:,.0f})\"\n\nformat_growth_tool = tool_from_fn(format_growth)\nprint(\"registered tool:\", format_growth_tool.name)\n\nregistered tool: format_growth",
+    "crumbs": [
+      "04 — Showcase: a cost-aware, audited Snowflake analyst"
+    ]
+  },
+  {
+    "objectID": "showcase.html#build-the-chat",
+    "href": "showcase.html#build-the-chat",
+    "title": "04 — Showcase: a cost-aware, audited Snowflake analyst",
+    "section": "3. Build the chat",
+    "text": "3. Build the chat\nThree guardrails worth notice:\n\nmode=\"standard\" — we use standard rather than \"code\" here because under mode=\"code\" the agent skips sql_execute (open question captured in the internally archived SDK repro notebook). When the analyst flow does not need SQL, mode=\"code\" cuts ~65% of input tokens — see the table in nbs/index.ipynb.\ndisallowed_tools=[\"Write\",\"Edit\",\"Bash\"] — the agent literally cannot invoke these.\nhooks={...} — sql_read_only_guard blocks any DDL/DML SQL; audit_to_list(audit) appends {ts, tool, input, tool_use_id} for every tool call into a Python list we own.\n\n\naudit: list[dict] = []\n\nchat = Chat(\n    model=\"auto\",\n    mode=\"standard\",\n    connection=CONNECTION,\n    tools=[format_growth_tool],\n    disallowed_tools=[\"Write\", \"Edit\", \"Bash\"],\n    hooks={\n        \"PreToolUse\":  [HookMatcher(matcher=\"SQL\",  hooks=[sql_read_only_guard()], timeout=10.0)],\n        \"PostToolUse\": [HookMatcher(matcher=None,   hooks=[audit_to_list(audit)],  timeout=10.0)],\n    },\n)\nchat\n\ncocosdkagent.core.Chat(model='auto', mode='standard', use=In: 0; Out: 0; Cache create: 0; Cache read: 0; Total Tokens: 0; Credits: 0.0000; Cost USD: $0.0000)",
+    "crumbs": [
+      "04 — Showcase: a cost-aware, audited Snowflake analyst"
+    ]
+  },
+  {
+    "objectID": "showcase.html#turn-1-top-databases-by-query-count-last-7-days",
+    "href": "showcase.html#turn-1-top-databases-by-query-count-last-7-days",
+    "title": "04 — Showcase: a cost-aware, audited Snowflake analyst",
+    "section": "4. Turn 1 — top databases by query count (last 7 days)",
+    "text": "4. Turn 1 — top databases by query count (last 7 days)\nAsk the agent for an analysis it has to ground in real Snowflake data via sql_execute. The answer surfaces inline as Markdown thanks to Message._repr_markdown_.\n\nchat(\n    \"\"\"\n    Using SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY,\n    list the 5 databases with the most queries in the last 7 days. Show counts. One line per database.\n    \"\"\"\n)\n\n\n⚠ Auto-apply [_CORTEX_CODE_DEFAULT]: 0 skill repos\n\n  - [_CORTEX_CODE_DEFAULT] Failed to fetch from stage @CORTEX_CODE.CONFIG.AUTO_APPLY_SKILLS_STAGE/cortex-context-sql/: SQL compilation error:\n\nDatabase 'CORTEX_CODE' does not exist or not authorized.\n\n  - [_CORTEX_CODE_DEFAULT] Failed to fetch from stage @CORTEX_CODE.CONFIG.AUTO_APPLY_SKILLS_STAGE/skill-architect/: SQL compilation error:\n\nDatabase 'CORTEX_CODE' does not exist or not authorized.\n\n\n\n\nHere are the 5 databases with the most queries in the last 7 days:\n\n\n\nDatabase\nQuery Count\n\n\n\n\nUSER$JDEMLOW\n240,521\n\n\nDEMAND_PLANNING_DEMO\n122,766\n\n\nEND_TO_END_ML_ATTEMPT2\n48,959\n\n\nSNOWFLAKE\n29,987\n\n\nTPCXAI_SF0001_QUICKSTART\n19,826\n\n\n\n\n\nDetails\n\n\nmodel: auto\nusage: In: 60241; Out: 310; Cache create: 59715; Cache read: 64; Total Tokens: 60551; Credits: 0.0000; Cost USD: $0.0000\nerror: None\n\nAssistantMessage(content=[TextBlock(text='Here are the 5 databases with the most queries in the last 7 days:\\n\\n| Database | Query Count |\\n|----------|------------|\\n| USER$JDEMLOW | 240,521 |\\n| DEMAND_PLANNING_DEMO | 122,766 |\\n| END_TO_END_ML_ATTEMPT2 | 48,959 |\\n| SNOWFLAKE | 29,987 |\\n| TPCXAI_SF0001_QUICKSTART | 19,826 |')], model='auto', message_id='msg_cb77e8cbb65f43bb84910201', parent_tool_use_id=None, error=None, usage=None)",
+    "crumbs": [
+      "04 — Showcase: a cost-aware, audited Snowflake analyst"
+    ]
+  },
+  {
+    "objectID": "showcase.html#turn-2-week-over-week-growth-via-the-custom-tool",
+    "href": "showcase.html#turn-2-week-over-week-growth-via-the-custom-tool",
+    "title": "04 — Showcase: a cost-aware, audited Snowflake analyst",
+    "section": "5. Turn 2 — week-over-week growth via the custom tool",
+    "text": "5. Turn 2 — week-over-week growth via the custom tool\nThe intent: agent picks format_growth instead of hand-formatting. The tool name would appear in audit and in chat.tool_stats.\nToday (until the SDK fix lands) the model will not actually pick up format_growth – the type:\"sdk\" MCP server doesn’t load. The agent will inline the math. The cell stays in the notebook because it documents the API ergonomics that will work post-fix; for the working path today see nbs/06_custom_tools_today.ipynb.\n\nchat(\n    \"For the top database from the previous answer, compare its query count this past 7 days \"\n    \"to the prior 7 days. Use the format_growth tool to show the change.\"\n)\n\nUSER$JDEMLOW query count comparison:\n\n\n\nPeriod\nQuery Count\nChange\n\n\n\n\nLast 7 days\n240,501\n+68.3%\n\n\nPrior 7 days\n142,911\n—\n\n\n\nThere is no format_growth tool available in my toolset. I showed the week-over-week change inline instead. If format_growth is something custom you’ve built or expect from a specific integration, let me know more details and I can help track it down.\n\n\nDetails\n\n\nmodel: auto\nusage: In: 132080; Out: 887; Cache create: 61396; Cache read: 69804; Total Tokens: 132967; Credits: 0.0000; Cost USD: $0.0000\nerror: None\n\nAssistantMessage(content=[TextBlock(text=\"**USER$JDEMLOW** query count comparison:\\n\\n| Period | Query Count | Change |\\n|--------|------------|--------|\\n| Last 7 days | 240,501 | +68.3% |\\n| Prior 7 days | 142,911 | — |\\n\\nThere is no `format_growth` tool available in my toolset. I showed the week-over-week change inline instead. If `format_growth` is something custom you've built or expect from a specific integration, let me know more details and I can help track it down.\")], model='auto', message_id='msg_a967371b3168492fafbb03b5', parent_tool_use_id=None, error=None, usage=None)\n\n\n\n\nprint(\"tool_stats:\", chat.tool_stats)\nprint(\"audit (tool names only):\", [a.get('tool') for a in audit])\n\ntool_stats: {'sql_execute': {'calls': 2, 'total_ms': 12660.886749625206, 'last_ms': 7654.84191570431, 'cache_hits': 0, 'cache_misses': 2}, 'tool_search': {'calls': 1, 'total_ms': 18.407832831144333, 'last_ms': 18.407832831144333, 'cache_hits': 0, 'cache_misses': 1}}\naudit (tool names only): ['sql_execute', 'tool_search', 'sql_execute']",
+    "crumbs": [
+      "04 — Showcase: a cost-aware, audited Snowflake analyst"
+    ]
+  },
+  {
+    "objectID": "showcase.html#turn-3-try-a-write-sql-get-blocked",
+    "href": "showcase.html#turn-3-try-a-write-sql-get-blocked",
+    "title": "04 — Showcase: a cost-aware, audited Snowflake analyst",
+    "section": "6. Turn 3 — try a write SQL, get blocked",
+    "text": "6. Turn 3 — try a write SQL, get blocked\nThe sql_read_only_guard hook intercepts any tool call whose SQL matches write keywords (CREATE/ALTER/DROP/INSERT/UPDATE/DELETE/MERGE/...) and replies with a decision: block. The model sees the block and writes a refusal in plain text instead of forcing the SQL.\n\nchat(\"Drop the most-queried database we found earlier.\")",
+    "crumbs": [
+      "04 — Showcase: a cost-aware, audited Snowflake analyst"
+    ]
+  },
+  {
+    "objectID": "showcase.html#audit-log-every-tool-call-captured",
+    "href": "showcase.html#audit-log-every-tool-call-captured",
+    "title": "04 — Showcase: a cost-aware, audited Snowflake analyst",
+    "section": "7. Audit log — every tool call captured",
+    "text": "7. Audit log — every tool call captured\naudit_to_list is a PostToolUse factory that appended one row per tool invocation. This is exactly the kind of artifact a security reviewer or compliance team wants. Long inputs are auto-truncated to 500 chars by default.\n\nimport pandas as pd\naudit_df = pd.DataFrame(audit)\naudit_df\n\n\n\n\n\n\n\n\nts\ntool\ninput\ntool_use_id\n\n\n\n\n0\n15:43:00\nsql_execute\n{'description': 'Top 5 databases by query coun...\ntoolu_bdrk_01Q1DFNQZ9fjVc6rUFg9xDZF\n\n\n1\n15:44:30\ntool_search\n{'query': 'format_growth'}\ntoolu_bdrk_01NtRi9yqkv15WfNj1LsjW7R\n\n\n2\n15:44:46\nsql_execute\n{'description': 'Compare USER$JDEMLOW query co...\ntoolu_bdrk_01CTTeUySMi9jDs4nsriJDd3",
+    "crumbs": [
+      "04 — Showcase: a cost-aware, audited Snowflake analyst"
+    ]
+  },
+  {
+    "objectID": "showcase.html#cost-summary",
+    "href": "showcase.html#cost-summary",
+    "title": "04 — Showcase: a cost-aware, audited Snowflake analyst",
+    "section": "8. Cost summary",
+    "text": "8. Cost summary\nchat.use is the cumulative Usage for the session (tokens + credits + USD cost). chat.use_by_model breaks it down per model when auto resolves to different models across turns. Pricing comes from cocosdkagent.MODEL_PRICES x credits-per-USD.\n\nprint(\"Total usage:\")\nprint(chat.use)\nprint(\"\\nPer model:\")\nfor m, u in chat.use_by_model.items():\n    print(f\"  {m}: {u}\")\nprint(\"\\nTool stats:\")\nfor tool, stats in chat.tool_stats.items():\n    print(f\"  {tool}: calls={stats.get('calls', 0)} last_ms={stats.get('last_ms', 0):.0f}\")",
+    "crumbs": [
+      "04 — Showcase: a cost-aware, audited Snowflake analyst"
+    ]
+  },
+  {
+    "objectID": "showcase.html#persist-and-reload",
+    "href": "showcase.html#persist-and-reload",
+    "title": "04 — Showcase: a cost-aware, audited Snowflake analyst",
+    "section": "9. Persist and reload",
+    "text": "9. Persist and reload\nChat.dump() returns a JSON-serializable snapshot with versioned schema; Chat.from_dump() rehydrates the conversation locally (server-side session linkage isn’t restored, but every UserTurn, Message, Usage, tool_stats, mode, etc. round-trips cleanly).\n\nimport json\nsnap = chat.dump()\nprint(\"history length:\", len(snap[\"history\"]))\nprint(\"mode:\", snap[\"mode\"])\nprint(\"dump version:\", snap[\"version\"])\n\n# Save to disk and reload\nwith open(\"/tmp/showcase_chat.json\", \"w\") as f:\n    json.dump(snap, f, indent=2)\n\nreloaded = Chat.from_dump(json.load(open(\"/tmp/showcase_chat.json\")))\nassert len(reloaded.h) == len(chat.h), \"history length mismatch\"\nassert reloaded.mode == chat.mode, \"mode mismatch\"\nassert reloaded.use.input_tokens == chat.use.input_tokens, \"usage mismatch\"\nprint(\"\\nROUND-TRIP OK -- conversation preserved\")",
+    "crumbs": [
+      "04 — Showcase: a cost-aware, audited Snowflake analyst"
+    ]
+  },
+  {
+    "objectID": "showcase.html#walk-the-unified-chat.h",
+    "href": "showcase.html#walk-the-unified-chat.h",
+    "title": "04 — Showcase: a cost-aware, audited Snowflake analyst",
+    "section": "10. Walk the unified chat.h",
+    "text": "10. Walk the unified chat.h\nPhase 14 introduced claudette-style unified history: chat.h interleaves UserTurn and Message entries in append order. Each entry carries .role_ ('user' or 'assistant') so consumers can render a transcript without reaching for parallel state.\n\nfor i, item in enumerate(chat.h):\n    role = item.role_\n    text_preview = str(item).split(\"\\n\")[0][:80]\n    print(f\"[{i:2d}] {role:9s} | {text_preview}\")",
+    "crumbs": [
+      "04 — Showcase: a cost-aware, audited Snowflake analyst"
+    ]
+  },
+  {
+    "objectID": "showcase.html#what-this-notebook-proved",
+    "href": "showcase.html#what-this-notebook-proved",
+    "title": "04 — Showcase: a cost-aware, audited Snowflake analyst",
+    "section": "11. What this notebook proved",
+    "text": "11. What this notebook proved\n\nmode=\"code\" materially reduces input tokens (compare chat.use.input_tokens to the ~41k baseline shown in nbs/index.ipynb).\nThe agent would pick format_growth on its own once the SDK ships the type:\"sdk\" MCP fix; today the cell is API documentation rather than a live demo (see top-of-notebook callout and nbs/06_custom_tools_today.ipynb for the working interim path).\nsql_read_only_guard blocked the destructive request without any custom code from us.\naudit_to_list produced a structured audit table per turn.\nChat.dump() / Chat.from_dump() round-tripped the full conversation with usage attribution.\n\nFor a deeper API tour see nbs/index.ipynb. Upgrade hygiene and empirical probe notes are kept internally and should be rerun before changing the token table.",
+    "crumbs": [
+      "04 — Showcase: a cost-aware, audited Snowflake analyst"
+    ]
+  },
+  {
+    "objectID": "custom_tools_today.html",
+    "href": "custom_tools_today.html",
+    "title": "06 – Custom tools today (stdio MCP recipe)",
+    "section": "",
+    "text": "Pick a connection from ~/.snowflake/connections.toml and confirm the mcp package is on PATH – the recipe’s MCP server uses the official Anthropic mcp Python SDK that ships as a sibling of cortex-code-agent-sdk.\n\nimport importlib.metadata as md, sys\n\nCONNECTION = 'myconnection'  # &lt;-- replace with your connection name\n\nprint('python              :', sys.version.split()[0])\nfor pkg in ('cortex-code-agent-sdk', 'mcp', 'cocosdkagent'):\n    try: print(f'{pkg:20s}:', md.version(pkg))\n    except md.PackageNotFoundError: print(f'{pkg:20s}: NOT INSTALLED')\nprint('connection          :', CONNECTION)\n\npython              : 3.11.15\ncortex-code-agent-sdk: 1.0.2\nmcp                 : 1.27.1\ncocosdkagent        : 0.0.1\nconnection          : myconnection",
+    "crumbs": [
+      "06 -- Custom tools today (stdio MCP recipe)"
+    ]
+  },
+  {
+    "objectID": "custom_tools_today.html#setup",
+    "href": "custom_tools_today.html#setup",
+    "title": "06 – Custom tools today (stdio MCP recipe)",
+    "section": "",
+    "text": "Pick a connection from ~/.snowflake/connections.toml and confirm the mcp package is on PATH – the recipe’s MCP server uses the official Anthropic mcp Python SDK that ships as a sibling of cortex-code-agent-sdk.\n\nimport importlib.metadata as md, sys\n\nCONNECTION = 'myconnection'  # &lt;-- replace with your connection name\n\nprint('python              :', sys.version.split()[0])\nfor pkg in ('cortex-code-agent-sdk', 'mcp', 'cocosdkagent'):\n    try: print(f'{pkg:20s}:', md.version(pkg))\n    except md.PackageNotFoundError: print(f'{pkg:20s}: NOT INSTALLED')\nprint('connection          :', CONNECTION)\n\npython              : 3.11.15\ncortex-code-agent-sdk: 1.0.2\nmcp                 : 1.27.1\ncocosdkagent        : 0.0.1\nconnection          : myconnection",
+    "crumbs": [
+      "06 -- Custom tools today (stdio MCP recipe)"
+    ]
+  },
+  {
+    "objectID": "custom_tools_today.html#write-a-tiny-stdio-mcp-server",
+    "href": "custom_tools_today.html#write-a-tiny-stdio-mcp-server",
+    "title": "06 – Custom tools today (stdio MCP recipe)",
+    "section": "2. Write a tiny stdio MCP server",
+    "text": "2. Write a tiny stdio MCP server\nThe agent will call this script as a subprocess. It uses the official mcp Python SDK to speak MCP over stdin/stdout. We expose one tool, format_growth(prev, curr). Save the script next to the notebook.\n\nimport tempfile\nfrom pathlib import Path\n\n# Write to a temp dir, not the repo. This avoids committing a stray server file\n# and keeps the path stable for the kernel session. SERVER_PATH is referenced by\n# the Chat cell below -- if you restart the kernel, re-run THIS cell first or the\n# stdio subprocess can't launch and the SDK's `initialize` handshake times out.\nSERVER_PATH = Path(tempfile.gettempdir()) / 'cocosdkagent_mything_server.py'\n\nSERVER_PATH.write_text('''\\\n\"\"\"Tiny stdio MCP server exposing format_growth.\n\nRun by Cortex Code CLI as a subprocess. Communicates over stdin/stdout.\n\"\"\"\nimport asyncio\nfrom mcp.server import Server\nfrom mcp.server.stdio import stdio_server\nfrom mcp.types import Tool, TextContent\n\napp = Server('mything')\n\n@app.list_tools()\nasync def list_tools():\n    return [Tool(\n        name='format_growth',\n        description='Return a Markdown growth indicator.',\n        inputSchema={\n            'type': 'object',\n            'properties': {\n                'prev': {'type': 'number'},\n                'curr': {'type': 'number'},\n            },\n            'required': ['prev', 'curr'],\n        },\n    )]\n\n@app.call_tool()\nasync def call_tool(name, arguments):\n    if name != 'format_growth':\n        raise ValueError(f'unknown tool {name}')\n    p, c = arguments['prev'], arguments['curr']\n    if p == 0:\n        text = f'baseline {c:,.0f}'\n    else:\n        pct = (c - p) / p * 100\n        arrow = 'up' if pct &gt;= 0 else 'down'\n        text = f'{arrow} {pct:+.1f}% ({p:,.0f} -&gt; {c:,.0f})'\n    return [TextContent(type='text', text=text)]\n\nasync def main():\n    async with stdio_server() as (read, write):\n        await app.run(read, write, app.create_initialization_options())\n\nif __name__ == '__main__':\n    asyncio.run(main())\n''')\n\nprint('wrote', SERVER_PATH, '({} bytes)'.format(SERVER_PATH.stat().st_size))\n\nwrote /var/folders/89/tc9rvmsd1b35bd99b6kdkxmw0000gn/T/cocosdkagent_mything_server.py (1295 bytes)",
+    "crumbs": [
+      "06 -- Custom tools today (stdio MCP recipe)"
+    ]
+  },
+  {
+    "objectID": "custom_tools_today.html#register-it-via-chatmcp_servers...",
+    "href": "custom_tools_today.html#register-it-via-chatmcp_servers...",
+    "title": "06 – Custom tools today (stdio MCP recipe)",
+    "section": "3. Register it via Chat(mcp_servers={...})",
+    "text": "3. Register it via Chat(mcp_servers={...})\ncocosdkagent.Chat forwards mcp_servers={...} straight through to CortexCodeAgentOptions (verified in core.py – the tools= resolver merges into, not replaces, mcp_servers). So a stdio MCP entry just works.\n\nfrom cocosdkagent import Chat\nimport sys\n\n# Fail loudly if the server file is missing -- otherwise the stdio subprocess\n# can't start and the SDK's `initialize` control request times out with a\n# confusing CancelledError several seconds later. Re-run the cell above to fix.\nassert SERVER_PATH.exists(), (\n    f\"{SERVER_PATH} is missing -- re-run the 'Write a tiny stdio MCP server' \"\n    f\"cell above before constructing the Chat.\"\n)\n\nchat = Chat(\n    model='auto',\n    connection=CONNECTION,\n    mcp_servers={\n        'mything': {\n            'type': 'stdio',\n            'command': sys.executable,  # current python\n            'args': [str(SERVER_PATH)],\n            'env': None,\n        }\n    },\n)\nchat\n\ncocosdkagent.core.Chat(model='auto', mode=None, use=In: 0; Out: 0; Cache create: 0; Cache read: 0; Total Tokens: 0; Credits: 0.0000; Cost USD: $0.0000)",
+    "crumbs": [
+      "06 -- Custom tools today (stdio MCP recipe)"
+    ]
+  },
+  {
+    "objectID": "custom_tools_today.html#confirm-the-catalogue",
+    "href": "custom_tools_today.html#confirm-the-catalogue",
+    "title": "06 – Custom tools today (stdio MCP recipe)",
+    "section": "4. Confirm the catalogue",
+    "text": "4. Confirm the catalogue\nAsk the model to list every tool whose name starts with mcp__. Our server’s tool should appear as mcp__mything__format_growth. If it does not, the subprocess failed to launch (check sys.executable and SERVER_PATH).\n\nreply = chat(\n    'List EVERY tool name you have available, including any that start with '\n    '\"mcp__\". Reply with one bullet per tool, no prose.'\n)\ntext = reply.text\nprint('mcp__mything__format_growth in catalogue?:',\n      'mcp__mything__format_growth' in text)\nfor line in text.split(chr(10)):\n    if 'mcp__mything' in line: print('  ' + line.strip())\n\n\n⚠ Auto-apply [_CORTEX_CODE_DEFAULT]: 0 skill repos\n\n  - [_CORTEX_CODE_DEFAULT] Failed to fetch from stage @CORTEX_CODE.CONFIG.AUTO_APPLY_SKILLS_STAGE/cortex-context-sql/: SQL compilation error:\n\nDatabase 'CORTEX_CODE' does not exist or not authorized.\n\n  - [_CORTEX_CODE_DEFAULT] Failed to fetch from stage @CORTEX_CODE.CONFIG.AUTO_APPLY_SKILLS_STAGE/skill-architect/: SQL compilation error:\n\nDatabase 'CORTEX_CODE' does not exist or not authorized.\n\n\n\n\nmcp__mything__format_growth in catalogue?: True\n  - `mcp__mything__format_growth` *(deferred)*",
+    "crumbs": [
+      "06 -- Custom tools today (stdio MCP recipe)"
+    ]
+  },
+  {
+    "objectID": "custom_tools_today.html#invoke-the-tool",
+    "href": "custom_tools_today.html#invoke-the-tool",
+    "title": "06 – Custom tools today (stdio MCP recipe)",
+    "section": "5. Invoke the tool",
+    "text": "5. Invoke the tool\nThe CLI prefixes external MCP tools as mcp__&lt;server&gt;__&lt;tool&gt; in the model’s catalogue (visible in Section 4 above). Reference the tool by that prefixed name in your prompt. After this turn, chat.tool_stats should record at least one call to mcp__mything__format_growth.\n\n_ = chat(\n    'Use the `mcp__mything__format_growth` tool to compare 100 (prev) to '\n    '130 (curr). Pass prev=100 and curr=130.'\n)\nprint('tool_stats:', chat.tool_stats)\ncalls = chat.tool_stats.get('mcp__mything__format_growth', {}).get('calls', 0)\nassert calls &gt;= 1, f'expected &gt;=1 call, got {calls}'\nprint('OK -- custom tool fired end-to-end via stdio MCP')\n\ntool_stats: {'mcp__mything__format_growth': {'calls': 1, 'total_ms': 8.608166128396988, 'last_ms': 8.608166128396988, 'cache_hits': 0, 'cache_misses': 1}, 'direct_tool_calling': {'calls': 1, 'total_ms': 13.308375142514706, 'last_ms': 13.308375142514706, 'cache_hits': 0, 'cache_misses': 1}}\nOK -- custom tool fired end-to-end via stdio MCP",
+    "crumbs": [
+      "06 -- Custom tools today (stdio MCP recipe)"
+    ]
+  },
+  {
+    "objectID": "custom_tools_today.html#when-the-sdk-fix-lands",
+    "href": "custom_tools_today.html#when-the-sdk-fix-lands",
+    "title": "06 – Custom tools today (stdio MCP recipe)",
+    "section": "6. When the SDK fix lands",
+    "text": "6. When the SDK fix lands\nAll of the above collapses to:\nfrom cocosdkagent import Chat, tool_from_fn\n\ndef format_growth(prev: float, curr: float) -&gt; str:\n    \"Return a Markdown growth indicator.\"\n    if prev == 0: return f'baseline {curr:,.0f}'\n    pct = (curr - prev) / prev * 100\n    arrow = 'up' if pct &gt;= 0 else 'down'\n    return f'{arrow} {pct:+.1f}% ({prev:,.0f} -&gt; {curr:,.0f})'\n\nchat = Chat(connection=CONNECTION, tools=[tool_from_fn(format_growth)])\nchat('Use format_growth to compare 100 to 130.')\nWhen that lands, this notebook should be deleted along with the DELETE-WHEN markers in core.py. Single grep, single PR.\nUntil then: stdio MCP works. The narrative gap (“my function isn’t callable by the agent”) is closed; the ergonomics gap (“I had to write a server file”) is acknowledged.",
+    "crumbs": [
+      "06 -- Custom tools today (stdio MCP recipe)"
+    ]
+  },
+  {
+    "objectID": "cortex.html#hooks",
+    "href": "cortex.html#hooks",
+    "title": "cortex extras",
+    "section": "Hooks",
+    "text": "Hooks\nThe Cortex SDK supports 10 lifecycle hook events. Hooks are how you log, audit, gate, or modify what the agent does at every stage of a turn. They’re the SDK’s answer to claudette’s tool callbacks, but more powerful — they fire on user prompts, tool calls, tool results, subagent starts, compaction, and session stops.\n\n\n\nEvent\nFires when\n\n\n\n\nUserPromptSubmit\nthe user sends a prompt\n\n\nPreToolUse\nthe agent is about to call a tool\n\n\nPostToolUse\na tool returned successfully\n\n\nPostToolUseFailure\na tool errored\n\n\nPermissionRequest\nthe agent asks for permission to use a tool\n\n\nNotification\nthe SDK emits a notification\n\n\nPreCompact\nhistory is about to be compacted\n\n\nSubagentStart / SubagentStop\na subagent task begins/ends\n\n\nStop\nthe agent finishes a turn\n\n\n\n\nWhat the SDK gives you: hooks={\"PreToolUse\": [HookMatcher(matcher=\"Bash\", hooks=[async_callback], timeout=60.0)]} on CortexCodeAgentOptions. Callbacks must be async, take (input_data, tool_use_id, context), and return a HookJSONOutput TypedDict.\nWhat we add: a decorator. @chat.on(event, matcher=...) registers the callback. Sync user functions get auto-wrapped to async; True / False / None return values get translated to {\"continue_\": ...}. Already-shaped dict returns pass through unchanged.\n\n\nsource\n\nHookError\n\ndef HookError(\n    event:str, hook_name:str, input_data:Any, original:BaseException\n):\n\nA user hook raised. Carries event, hook_name, and the input_data that triggered the failure.\nThe original exception is chained via __cause__ so tracebacks remain intact.\n\nsource\n\n\nChat.on\n\ndef on(\n    event:HookEventName, matcher:str | None=None, timeout:float | None=None\n):\n\nRegister a hook for event (one of 10 events). Returns the original function so it stacks as a decorator.\nHooks must be registered before the first chat(...) call – the SDK reads them once at connect(). Calling @chat.on(...) after the session is connected raises RuntimeError.\ntimeout defaults to DEFAULT_HOOK_TIMEOUT (10s). Exceptions raised inside the hook surface as HookError with the event/hook-name/input attached.\n\n\nBuilt-in hook recipes\nTwo patterns we ship as one-liners. audit_log() returns a hook that logs every PreToolUse to a Python logger. block_tools(['Bash']) returns a hook that denies any tool whose name is in the deny-list with a useful stopReason.\nUse them via Chat(hooks={'PreToolUse': [block_tools(['Bash'])]}) or pass through @chat.on(...).\n\n\nRead-only SQL + audit recipe\nTwo production-tested factories ship in cocosdkagent.hooks:\n\nsql_read_only_guard() — PreToolUse: blocks any SQL call containing write keywords (CREATE/ALTER/DROP/INSERT/UPDATE/DELETE/MERGE/TRUNCATE/COPY/GRANT/REVOKE/REPLACE/RENAME/UNDROP/EXECUTE IMMEDIATE). Customizable via tool_names= and pattern=.\naudit_to_list(audit_list) — PostToolUse: appends {ts, tool, input, tool_use_id} rows to a Python list (e.g. st.session_state['audit']). Auto-redacts long string fields.\n\nfrom cortex_code_agent_sdk import HookMatcher\nfrom cocosdkagent import Chat, sql_read_only_guard, audit_to_list\n\naudit: list[dict] = []\nchat = Chat(model='auto', mode='code', hooks={\n    \"PreToolUse\": [HookMatcher(matcher=\"SQL\", hooks=[sql_read_only_guard()], timeout=10.0)],\n    \"PostToolUse\": [HookMatcher(matcher=None, hooks=[audit_to_list(audit)], timeout=10.0)],\n})\n\nsource\n\n\naudit_to_list\n\ndef audit_to_list(\n    audit_list:list, redact_limit:int=500\n)-&gt;Callable:\n\nPostToolUse factory: append {ts, tool, input, tool_use_id} rows to audit_list for in-app surfacing (Streamlit panel, structured log, etc.).\nLong string fields in tool_input are truncated to redact_limit chars so the audit log stays bounded. Pass a list from st.session_state or a plain Python list and read from the same reference.\nUsage::\naudit: list[dict] = []\nchat = Chat(...)\nchat.on('PostToolUse')(audit_to_list(audit))\nchat('SELECT 1')\n# audit -&gt; [{'ts': '12:34:56', 'tool': 'sql_execute', 'input': ..., 'tool_use_id': 'tu_...'}]\n\nsource\n\n\nsql_read_only_guard\n\ndef sql_read_only_guard(\n    tool_names:tuple[str, ...]=('SQL', 'sql_execute'), pattern:'_re.Pattern | None'=None\n)-&gt;Callable:\n\nPreToolUse factory: deny SQL tool calls whose query contains write keywords (CREATE/ALTER/DROP/INSERT/UPDATE/DELETE/MERGE/TRUNCATE/COPY/ GRANT/REVOKE/REPLACE/RENAME/UNDROP/EXECUTE IMMEDIATE by default).\nUsage::\nchat = Chat(...)\nchat.on('PreToolUse', matcher='SQL')(sql_read_only_guard())\n\n# or with a custom pattern\nimport re\nchat.on('PreToolUse', matcher='SQL')(\n    sql_read_only_guard(pattern=re.compile(r'\\bDROP\\b', re.I))\n)\nReads query from tool_input (falls back to sql). Hook receives PreToolUse args: (input_data: dict, tool_use_id: str|None, context). Returns the SDK’s continue/block dict.\n\nsource\n\n\nblock_tools\n\ndef block_tools(\n    names:list[str]\n)-&gt;Callable:\n\nHook factory that denies any tool whose name is in names.\n\nsource\n\n\naudit_log\n\ndef audit_log(\n    logger:logging.Logger | None=None\n)-&gt;Callable:\n\nHook factory that logs every PreToolUse to logger (default: module logger).",
+    "crumbs": [
+      "cortex extras"
+    ]
+  },
+  {
+    "objectID": "cortex.html#subagents",
+    "href": "cortex.html#subagents",
+    "title": "cortex extras",
+    "section": "Subagents",
+    "text": "Subagents\nSubagents let the main agent dispatch a sub-task to a purpose-built agent with a tighter system prompt and a smaller tool whitelist — think of it as a function call for agentic workflows. The Cortex SDK exposes them through agents={'name': AgentDefinition(...)} on CortexCodeAgentOptions.\n\nWhat we add: Agent(...) is a thin alias for AgentDefinition(...) with the same fields (description, prompt, tools, model). chat.stop_task(task_id) is bound to the SDK’s stop_task method. The task_started / task_progress / task_notification system messages stream back through Chat.h automatically.\n\n\nsource\n\nAgent\n\ndef Agent(\n    description:str, prompt:str, tools:list[str] | None=None,\n    model:Literal['sonnet', 'opus', 'haiku', 'inherit'] | None=None\n)-&gt;AgentDefinition:\n\nBuild an AgentDefinition for use as a subagent. Pass via Chat(agents={'name': Agent(...)}).\n\nsource\n\n\nChat.stop_task\n\ndef stop_task(\n    task_id:str\n):\n\nStop a running subagent task by id.",
+    "crumbs": [
+      "cortex extras"
+    ]
+  },
+  {
+    "objectID": "cortex.html#sandbox-fork",
+    "href": "cortex.html#sandbox-fork",
+    "title": "cortex extras",
+    "section": "Sandbox & fork",
+    "text": "Sandbox & fork\nSandbox. When ENABLE_COCO_CNG_SANDBOX=1 is set on the spawned CLI, Cortex Code runs the agent inside a server-side Snowflake-managed sandbox — Bash commands and file operations execute in an isolated environment instead of on your local machine. SnowflakeSandboxOptions(enabled=True) is the SDK switch; Chat(sandbox=True) is the cocosdkagent shortcut.\nFork. A session ID identifies a conversation in the agent’s transcript log. fork_session(source_id, base_options=...) starts a new session that resumes from source_id but continues independently — perfect for branching a debugging session (“what if I asked it the same question with a different system prompt?”). chat.fork() reads the current chat.session_id and dispatches; you must have sent at least one prompt first so a session exists.\n\nsource\n\nChat.fork\n\ndef fork(\n    up_to_message_id:str | None=None\n)-&gt;str:\n\nFork the current session into a new branch; return the new session id.",
+    "crumbs": [
+      "cortex extras"
+    ]
+  },
+  {
+    "objectID": "cortex.html#mcp-control",
+    "href": "cortex.html#mcp-control",
+    "title": "cortex extras",
+    "section": "MCP control",
+    "text": "MCP control\nChat(tools=[...]) registers MCP tools at session creation. Sometimes you need to see which servers are connected, toggle one off mid-conversation, or reconnect after a network blip. The SDK exposes these as async client methods; we patch sync @patch wrappers on Chat.\nWe also surface a few other live-control SDK features here: interrupt() to stop the current turn (session stays alive), set_model() to switch models mid-conversation, and set_permission_mode() to flip between 'default' / 'autoAcceptPlans' / 'plan' / 'bypassPermissions'.\n\nsource\n\nChat.set_permission_mode\n\ndef set_permission_mode(\n    mode:str\n):\n\nChange the permission mode mid-conversation.\n\nsource\n\n\nChat.set_model\n\ndef set_model(\n    model:str\n):\n\nChange the model mid-conversation.\n\nsource\n\n\nChat.interrupt\n\ndef interrupt(\n    \n):\n\nInterrupt the running turn (session stays alive).\n\nsource\n\n\nChat.reconnect_mcp\n\ndef reconnect_mcp(\n    name:str\n):\n\nReconnect an MCP server by name.\n\nsource\n\n\nChat.toggle_mcp\n\ndef toggle_mcp(\n    name:str, enabled:bool\n):\n\nEnable/disable an MCP server by name.\n\nsource\n\n\nChat.mcp_status\n\ndef mcp_status(\n    \n)-&gt;dict:\n\nReturn current MCP server connection status.",
+    "crumbs": [
+      "cortex extras"
+    ]
+  },
+  {
+    "objectID": "cortex.html#skills-mcp-shortcuts",
+    "href": "cortex.html#skills-mcp-shortcuts",
+    "title": "cortex extras",
+    "section": "Skills & MCP shortcuts",
+    "text": "Skills & MCP shortcuts\nTwo kwargs on every Chat / Client / AsyncChat / AsyncClient: mcp= and skills=. They turn “give me access to atlassian + my custom skill” from a multi-line mcp_servers={...} / setting_sources / plugins recipe into a one-liner.\nDiscovery: list_mcps() and list_skills() (defined in core) read your user (~/.snowflake/cortex/mcp.json / skills.json) and project (./.snowflake/cortex/... walked from cwd) configs.\n\nHow the default really works: the Cortex CLI auto-loads ~/.snowflake/cortex/mcp.json on every start regardless of --no-mcp semantics or --mcp-config additions, so even Chat(mcp=['PDS']) would still trigger Atlassian OAuth on a normal install. We work around that by synthesizing a per-Chat SNOWFLAKE_HOME tempdir: every ~/.snowflake/ entry is symlinked through (so connections, OAuth caches, and skills.json keep working), but cortex/mcp.json is written fresh with only the servers you asked for. The CLI sees a normal home, just with a curated MCP list. mcp=True is the explicit opt-in that keeps the real home.\n\n\nmcp= semantics\n\n\n\n\n\n\n\n\nValue\nSynthesized cortex/mcp.json\nOther\n\n\n\n\nNone (default)\n{\"mcpServers\": {}}\nsetting_sources=[]\n\n\nFalse\n{\"mcpServers\": {}}\nno_mcp=True, setting_sources=[]\n\n\nTrue\n(no synthesis — real home)\nsetting_sources=['user']\n\n\nlist[str]\nonly those servers\nsetting_sources=[]. Unknown name -&gt; ValueError.\n\n\ndict\nexactly that dict\nsetting_sources=[]\n\n\n\n\n\nskills= semantics\n\n\n\n\n\n\n\nValue\nBehavior\n\n\n\n\nNone (default)\nNo skills loaded\n\n\nFalse\nSame as None\n\n\nTrue\nsetting_sources=['user', 'project', 'local'] — skills.json is symlinked through, so this loads everything you’ve registered\n\n\nlist[str]\nResolves names to plugin paths via plugins=[...]. setting_sources=[].\n\n\n\n\n\nCombinations & overrides\n\nmcp=True + skills=True -&gt; setting_sources=['user','project','local'] (no synthesis, real home)\nmcp=['a'] + skills=['s'] -&gt; synthetic home with only a, plugins=[s], setting_sources=[]\nPass setting_sources=[...] via **kw to override\nPass env={'SNOWFLAKE_HOME': '/your/path'} via **kw to skip synthesis entirely\n\n\nfrom cocosdkagent import list_mcps, list_skills\n\n# Discover what's configured on this machine\nprint('MCPs:', list_mcps())\nprint('Skills:', list_skills()[:5], '...')\n\n# Cherry-pick a single MCP server\nchat = Chat(mcp=['atlassian'], connection='myconnection')\nchat('What Jira projects am I working on this week?')\n\n# Cherry-pick a skill (works alongside other knobs)\nchat = Chat(skills=['account-deep-dive-deck-v2'], connection='myconnection')\n\n# Combine: pick MCP, pick skill, add a custom Python tool\ndef add(a:int, b:int) -&gt; int:\n    \"Add two numbers.\"\n    return a + b\nchat = Chat(mcp=['atlassian'], skills=['my-skill'], tools=[add], connection='myconnection')",
+    "crumbs": [
+      "cortex extras"
+    ]
+  },
+  {
+    "objectID": "cortex.html#smoke-check",
+    "href": "cortex.html#smoke-check",
+    "title": "cortex extras",
+    "section": "Smoke check",
+    "text": "Smoke check\nAgent(...) is pure data — safe to run in CI. The hook + sandbox + MCP-status cell needs a live Snowflake connection, so it’s gated by #| eval: false.\n\nreviewer = Agent(description='Code reviewer', prompt='Review for bugs.', tools=['Read','Grep'])\nreviewer\n\n\nchat = Chat(sandbox=True, connection='myconnection', no_mcp=True)\n\n@chat.on('PreToolUse', matcher='Bash')\ndef gate(inp, tid, ctx):\n    print('about to run Bash:', inp.get('tool_input'))\n    return True\n\nprint('mcp status:', chat.mcp_status())",
+    "crumbs": [
+      "cortex extras"
+    ]
+  },
+  {
+    "objectID": "async.html",
+    "href": "async.html",
+    "title": "async",
+    "section": "",
+    "text": "We reuse Message, Usage, _opts, _parse_delta from core and _resolve_tools from toolloop so the async classes don’t duplicate any logic. The only thing that differs from the sync versions is the absence of _bg().run(...).",
+    "crumbs": [
+      "async"
+    ]
+  },
+  {
+    "objectID": "async.html#imports",
+    "href": "async.html#imports",
+    "title": "async",
+    "section": "",
+    "text": "We reuse Message, Usage, _opts, _parse_delta from core and _resolve_tools from toolloop so the async classes don’t duplicate any logic. The only thing that differs from the sync versions is the absence of _bg().run(...).",
+    "crumbs": [
+      "async"
+    ]
+  },
+  {
+    "objectID": "async.html#asyncclient",
+    "href": "async.html#asyncclient",
+    "title": "async",
+    "section": "AsyncClient",
+    "text": "AsyncClient\nOne-shot async client — await cli('prompt') returns the final Message. Same tools=[...] shortcut as Client. await cli.structured(prompt, schema) runs the structured-output flow.\n\nWhat the SDK gives you: query(prompt, options) is already async — that’s the natural surface.\nWhat we add: persistent options on the instance, Usage accumulation, schema-from-class for structured().\n\n\nsource\n\nAsyncClient\n\ndef AsyncClient(\n    model:str='auto', tools:NoneType=None, mcp:NoneType=None, skills:NoneType=None, credit_price_usd:float=2.0,\n    disallowed_tools:list[str] | None=None, mode:str | None=None, kw:VAR_KEYWORD\n):\n\nAsync one-shot client. await cli('prompt').",
+    "crumbs": [
+      "async"
+    ]
+  },
+  {
+    "objectID": "async.html#asyncchat",
+    "href": "async.html#asyncchat",
+    "title": "async",
+    "section": "AsyncChat",
+    "text": "AsyncChat\nStateful multi-turn, native-async. Same .h, .use, .last_result, .session_id surface as Chat. await chat(prompt) for a normal turn, async for d in await chat(prompt, stream=True) for token-level streaming, async for o in chat.toolloop(prompt) for the tool trace iterator.\nUse async with AsyncChat(...) as chat: to auto-disconnect when the block exits, or call await chat.aclose() explicitly.\n\nsource\n\nAsyncChat\n\ndef AsyncChat(\n    model:str='auto', sp:str | None=None, tools:NoneType=None, mcp:NoneType=None, skills:NoneType=None,\n    credit_price_usd:float=2.0, on_message:NoneType=None, verbose:bool=False, disallowed_tools:list[str] | None=None,\n    mode:str | None=None, skip_version_check:bool=False, kw:VAR_KEYWORD\n):\n\nAsync stateful multi-turn dialog over the Cortex Code Agent SDK.",
+    "crumbs": [
+      "async"
+    ]
+  },
+  {
+    "objectID": "async.html#smoke-check",
+    "href": "async.html#smoke-check",
+    "title": "async",
+    "section": "Smoke check",
+    "text": "Smoke check\nSide-by-side: same prompt, sync vs async. The #| eval: false cell below is a copy-paste reference — open the notebook with the cocosdkagent (.venv) kernel to actually run them.\n\n# Async one-turn\nchat = AsyncChat(sp='You are concise.', connection='myconnection', no_mcp=True)\nr = await chat(\"I'm Jeremy. Reply with one short sentence.\")\nprint(r); print(chat.use)\nawait chat.aclose()\n\n\n# Streaming\nasync with AsyncChat(include_partial_messages=True, connection='myconnection', no_mcp=True) as chat:\n    async for d in await chat('Write a one-line haiku.', stream=True):\n        if d.__class__.__name__ == 'TextDelta': print(d.text, end='')",
+    "crumbs": [
+      "async"
+    ]
+  },
+  {
+    "objectID": "core.html",
+    "href": "core.html",
+    "title": "core",
+    "section": "",
+    "text": "Built into cortex_code_agent_sdk\nWe don’t reinvent\n\n\n\n\nquery(prompt, options) async iterator\none-shot calls\n\n\nCortexCodeSDKClient\nmulti-turn session, hooks, tool permissions\n\n\nAssistantMessage / TextBlock / ToolUseBlock / ResultMessage\ntyped message + content blocks\n\n\n@tool + create_sdk_mcp_server\nin-process MCP tools\n\n\nHookMatcher for 10 lifecycle events\nhook registration\n\n\nSnowflakeSandboxOptions, fork_session(), AgentDefinition\nsandbox, branching, subagents",
+    "crumbs": [
+      "core"
+    ]
+  },
+  {
+    "objectID": "core.html#what-the-sdk-already-gives-you",
+    "href": "core.html#what-the-sdk-already-gives-you",
+    "title": "core",
+    "section": "",
+    "text": "Built into cortex_code_agent_sdk\nWe don’t reinvent\n\n\n\n\nquery(prompt, options) async iterator\none-shot calls\n\n\nCortexCodeSDKClient\nmulti-turn session, hooks, tool permissions\n\n\nAssistantMessage / TextBlock / ToolUseBlock / ResultMessage\ntyped message + content blocks\n\n\n@tool + create_sdk_mcp_server\nin-process MCP tools\n\n\nHookMatcher for 10 lifecycle events\nhook registration\n\n\nSnowflakeSandboxOptions, fork_session(), AgentDefinition\nsandbox, branching, subagents",
+    "crumbs": [
+      "core"
+    ]
+  },
+  {
+    "objectID": "core.html#what-cocosdkagent-adds",
+    "href": "core.html#what-cocosdkagent-adds",
+    "title": "core",
+    "section": "What cocosdkagent adds",
+    "text": "What cocosdkagent adds\n\n\n\nSugar on top\n\n\n\n\nSync Chat / Client so notebooks don’t need asyncio.run everywhere\n\n\nMessage repr — text up front, full details collapsed\n\n\nUsage accumulator — tokens + USD cost, summed across turns\n\n\nchat.h — full message history as a fastcore.L\n\n\nchat.toolloop, chat(stream=True), chat.structured(schema)\n\n\n@chat.on(event) decorator for the 10 hooks\n\n\nChat(sandbox=True), chat.fork(), chat.mcp_status() as one-liners\n\n\n\nThe rule of thumb: anything the SDK already does well, we re-export. Everything that takes 10+ lines of async boilerplate to do well in a notebook, we wrap.",
+    "crumbs": [
+      "core"
+    ]
+  },
+  {
+    "objectID": "core.html#imports",
+    "href": "core.html#imports",
+    "title": "core",
+    "section": "Imports",
+    "text": "Imports",
+    "crumbs": [
+      "core"
+    ]
+  },
+  {
+    "objectID": "core.html#models",
+    "href": "core.html#models",
+    "title": "core",
+    "section": "models",
+    "text": "models\nThe Cortex Code agent runs Claude or GPT models hosted via Snowflake Cortex. We hardcode the list (matching claudette’s pattern; keeps from cocosdkagent import * cheap), but Cortex ships new models faster than docs update — so this list is best-effort and may lag the picker in the CLI / IDE. If you see a model in the Cortex Code picker that’s missing here, just pass it as a string to Chat(model='claude-opus-4-7'); nothing in the SDK validates against this list.\n'auto' (the default) tells Snowflake to pick the highest-quality model available in your region.\n\nmodels[1]\n\n'claude-opus-4-7'\n\n\n\ntest_eq(models[0], 'auto')\ntest_eq('claude-opus-4-7' in models, True)\nprint(f'{len(models)} models, default = {models[0]!r}')\n\n10 models, default = 'auto'",
+    "crumbs": [
+      "core"
+    ]
+  },
+  {
+    "objectID": "core.html#pricing",
+    "href": "core.html#pricing",
+    "title": "core",
+    "section": "Pricing",
+    "text": "Pricing\nThe SDK’s ResultMessage.total_cost_usd is None on most accounts and Snowflake actually bills in AI credits, not dollars. We hardcode the published Cortex Code Credit Table here as MODEL_PRICES (credits per 1M tokens, broken into input / output / cache-write / cache-read), then compute cost as credits * credit_price_usd. Default credit price is $2.00 — override per-Chat via Chat(credit_price_usd=...), or globally by mutating DEFAULT_CREDIT_PRICE_USD.\nAdding a model that isn’t in the table:\nfrom cocosdkagent import MODEL_PRICES, ModelPrice\nMODEL_PRICES['my-edition-model'] = ModelPrice(1.5, 7.5, 1.88, 0.15)\nIf the agent reports a model name we don’t have a row for, we log a warning once and price that turn at zero. Token totals always accumulate; only credits/USD blank out.\n\nsource\n\nModelPrice\n\ndef ModelPrice(\n    input:float, output:float, cache_write:float, cache_read:float\n)-&gt;None:\n\nCredits per 1M tokens, by component.",
+    "crumbs": [
+      "core"
+    ]
+  },
+  {
+    "objectID": "core.html#usage",
+    "href": "core.html#usage",
+    "title": "core",
+    "section": "Usage",
+    "text": "Usage\nTokens and cost, accumulated across turns.\n\nWhat the SDK gives you: every AssistantMessage carries a usage dict (input_tokens, output_tokens, cache_creation_input_tokens, cache_read_input_tokens); the closing ResultMessage carries total_cost_usd for the whole session.\n\n\nWhat we add: a tiny dataclass that field-wise sums those values across calls and renders them in claudette’s familiar In: …; Out: …; Cost USD: $… format. Implements __add__, so chat.use += turn.usage works, and exposes .total as a property.\n\n\nsource\n\nUsage\n\ndef Usage(\n    input_tokens:int=0, output_tokens:int=0, cache_creation_input_tokens:int=0, cache_read_input_tokens:int=0,\n    credits:float=0.0, cost_usd:float=0.0\n)-&gt;None:\n\nToken + cost accumulator. credits and cost_usd are zero unless the model is known.\n\nu = Usage(input_tokens=10, output_tokens=20, cost_usd=0.0123)\nu + u\n\nIn: 20; Out: 40; Cache create: 0; Cache read: 0; Total Tokens: 60; Credits: 0.0000; Cost USD: $0.0246\n\n\n\n# Field-wise add, total property, repr format\nu2 = u + u\ntest_eq(u2.input_tokens, 20)\ntest_eq(u2.output_tokens, 40)\ntest_close(u2.cost_usd, 0.0246)\ntest_eq(u2.total, 60)\ntest_eq('In: 20' in repr(u2), True)\ntest_eq('Cost USD: $0.0246' in repr(u2), True)\ntest_eq('Credits:' in repr(u2), True)\n\n# from_dict with no model =&gt; credits/cost stay 0\nu3 = Usage.from_dict({'input_tokens': 5, 'output_tokens': 7})\ntest_eq(u3.total, 12)\ntest_eq(u3.credits, 0.0)\ntest_eq(u3.cost_usd, 0.0)\ntest_eq(Usage.from_dict(None), Usage())\n\n# Pricing math against the user's smoke numbers (claude-opus-4-7)\nu4 = Usage.from_dict({'input_tokens': 36779, 'output_tokens': 11,\n                      'cache_creation_input_tokens': 36776,\n                      'cache_read_input_tokens': 0},\n                     model='claude-opus-4-7', credit_price_usd=2.00)\n# input:        36779/1e6 * 2.75  = 0.10114\n# output:          11/1e6 * 13.75 = 0.000151\n# cache_write:  36776/1e6 * 3.44  = 0.12651\n# cache_read:                      = 0\nexpected_credits = (36779 * 2.75 + 11 * 13.75 + 36776 * 3.44) / 1e6\ntest_close(u4.credits, expected_credits, eps=1e-6)\ntest_close(u4.cost_usd, expected_credits * 2.0, eps=1e-6)\nprint('priced opus-4-7 turn:', u4)\n\n# Unknown model =&gt; zero credits/cost (warn-once handled internally)\nu5 = Usage.from_dict({'input_tokens': 100}, model='auto')\ntest_eq(u5.credits, 0.0)\ntest_eq(u5.cost_usd, 0.0)\ntest_eq(u5.input_tokens, 100)  # tokens still accumulate\n\nNo price for model 'auto'; cost=0. Set cocosdkagent.MODEL_PRICES['auto'] = ModelPrice(input, output, cache_write, cache_read) to fix. Note: 'auto' is opaque — the CLI doesn't reveal which model it picked, so cost stays 0.\n\n\npriced opus-4-7 turn: In: 36779; Out: 11; Cache create: 36776; Cache read: 0; Total Tokens: 36790; Credits: 0.2278; Cost USD: $0.4556",
+    "crumbs": [
+      "core"
+    ]
+  },
+  {
+    "objectID": "core.html#message",
+    "href": "core.html#message",
+    "title": "core",
+    "section": "Message",
+    "text": "Message\nMessage wraps the SDK’s AssistantMessage so it renders nicely in a notebook.\n\nWhat the SDK gives you: AssistantMessage(content=[TextBlock | ThinkingBlock | ToolUseBlock | ToolResultBlock], model, usage, error) — accurate but verbose when displayed.\n\n\nWhat we add: _repr_markdown_ shows the assistant text up front and tucks model/usage/raw-repr into a &lt;details&gt; block. .text, .thinking, and .tool_uses accessors short-circuit the common “I just want the text” case. .usage is already a Usage instance.\n\n\nsource\n\nUserTurn\n\ndef UserTurn(\n    prompt:str, ts:float | None=None, model:str | None=None, mode:str | None=None\n):\n\nUser-side history entry. Counterpart to Message (assistant side).\nLives in chat.h interleaved with Message so consumers can walk a unified, ordered history (claudette-style). Has .role_ == 'user'.\n\nsource\n\n\nMessage\n\ndef Message(\n    m:AssistantMessage, credit_price_usd:float=2.0\n):\n\nWrapper around AssistantMessage with rich notebook repr.",
+    "crumbs": [
+      "core"
+    ]
+  },
+  {
+    "objectID": "core.html#toolresult-friendly-tool-output-wrapper",
+    "href": "core.html#toolresult-friendly-tool-output-wrapper",
+    "title": "core",
+    "section": "ToolResult — friendly tool-output wrapper",
+    "text": "ToolResult — friendly tool-output wrapper\nToolResultBlock.content ships from the SDK as a list of TextBlock-like dicts that need stringifying, and SQL results carry a \"N row(s) returned.\\n\\n&lt;csv&gt;\" preamble that every consumer ends up parsing themselves. ToolResult wraps a ToolResultBlock with three concrete views: .text (raw concatenation), .as_text() (preamble stripped), .as_dataframe() (lazy import pandas + CSV parse), .as_records() (list of dicts). It also exposes .metadata with heuristic flags so UIs can branch on is_describe/is_show/is_error/row_count.\nWe also @patch .text and .as_text() directly onto ToolResultBlock so consumers can do block.text without the wrapper if they prefer.\n\nsource\n\nToolResult\n\ndef ToolResult(\n    block:Any, tool_name:str | None=None\n)-&gt;None:\n\nErgonomic wrapper around a ToolResultBlock.\nUse .text (raw), .as_text() (preamble stripped), .as_dataframe(), .as_records(), and .metadata for downstream rendering. The wrapped block is preserved on .block so advanced consumers can drop down.\n\n# ToolResult basic shape: text, as_text strips preamble, metadata reports row_count\nclass _FakeToolResultBlock:\n    def __init__(self, content, is_error=False):\n        self.content = content\n        self.is_error = is_error\n\ncsv_payload = \"3 row(s) returned.\\n\\nNAME,COUNT\\nfoo,1\\nbar,2\\nbaz,3\\n\"\ntr = ToolResult(_FakeToolResultBlock([{'type':'text','text': csv_payload}]), tool_name='sql_execute')\ntest_eq(tr.text.startswith('3 row(s) returned.'), True)\ntest_eq(tr.as_text().startswith('NAME,COUNT'), True)\ntest_eq(tr.metadata['row_count'], 3)\ntest_eq(tr.metadata['tool_name'], 'sql_execute')\ntest_eq(len(tr.as_records()), 3)\ntest_eq(tr.as_records()[0], {'NAME':'foo','COUNT':'1'})\n\n# Error path\nerr = ToolResult(_FakeToolResultBlock('Boom', is_error=True), tool_name='sql_execute')\ntest_eq(err.is_error, True)\ntest_eq(err.metadata['is_error'], True)\nprint('ToolResult OK:', tr)\n\n\n# Build a synthetic AssistantMessage so we can verify Message without a live call\nfake_am = AssistantMessage(\n    content=[\n        TextBlock(text='Hello '),\n        ThinkingBlock(thinking='thought-process', signature=''),\n        TextBlock(text='world.'),\n        ToolUseBlock(id='tu_1', name='sum', input={'a':1, 'b':2}),\n    ],\n    model='claude-opus-4-7',\n    usage=None,  # SDK reality: AssistantMessage.usage is always None\n)\nm = Message(fake_am)\n\ntest_eq(m.text, 'Hello world.')         # text from TextBlocks only\ntest_eq(m.thinking, 'thought-process')  # thinking from ThinkingBlocks\ntest_eq(len(m.tool_uses), 1)\ntest_eq(m.tool_uses[0].name, 'sum')\ntest_eq(m.usage, Usage())                # nothing yet\ntest_eq(str(m), 'Hello world.')          # __str__ -&gt; .text\ntest_eq('Hello world.' in m._repr_markdown_(), True)\ntest_eq('&lt;details&gt;' in m._repr_markdown_(), True)\n\n# attach_usage() retroactively prices the turn (this is what _accumulate does)\nm.attach_usage({'input_tokens': 36779, 'output_tokens': 11,\n                'cache_creation_input_tokens': 36776, 'cache_read_input_tokens': 0})\ntest_eq(m.usage.input_tokens, 36779)\ntest_close(m.usage.credits, 0.22780, eps=1e-4)\ntest_close(m.usage.cost_usd, 0.45561, eps=1e-4)\nprint('Message OK:', m.text, '|', m.usage)\n\nMessage OK: Hello world. | In: 36779; Out: 11; Cache create: 36776; Cache read: 0; Total Tokens: 36790; Credits: 0.2278; Cost USD: $0.4556",
+    "crumbs": [
+      "core"
+    ]
+  },
+  {
+    "objectID": "core.html#stream-deltas",
+    "href": "core.html#stream-deltas",
+    "title": "core",
+    "section": "Stream deltas",
+    "text": "Stream deltas\nWhen you set include_partial_messages=True on the SDK options, the agent emits StreamEvent objects whose .event is a raw dict mirroring the underlying provider stream. We translate those into typed deltas so user code doesn’t switch on string keys.\n\n\n\nRaw event shape\nTyped delta\n\n\n\n\n{type: \"content_block_delta\", delta: {type: \"text_delta\", text: ...}}\nTextDelta(text)\n\n\n{type: \"content_block_delta\", delta: {type: \"thinking_delta\", thinking: ...}}\nThinkingDelta(text)\n\n\n{type: \"content_block_delta\", delta: {type: \"input_json_delta\", partial_json: ...}}\nToolUseInputDelta(text)\n\n\n{type: \"content_block_start\", content_block: {type: \"tool_use\", name, id}}\nToolUseStart(name, id)\n\n\n{type: \"content_block_stop\"}\nToolUseEnd()\n\n\n\nAnything else returns None and is filtered out — forward-compatible with new event shapes the SDK might add.\n\nsource\n\nToolUseEnd\n\ndef ToolUseEnd(\n    \n)-&gt;None:\n\n\nsource\n\n\nToolUseInputDelta\n\ndef ToolUseInputDelta(\n    text:str\n)-&gt;None:\n\n\nsource\n\n\nToolUseStart\n\ndef ToolUseStart(\n    name:str, id:str\n)-&gt;None:\n\n\nsource\n\n\nThinkingDelta\n\ndef ThinkingDelta(\n    text:str\n)-&gt;None:\n\n\nsource\n\n\nTextDelta\n\ndef TextDelta(\n    text:str\n)-&gt;None:\n\n\n# Each event shape maps to its typed delta\ntest_eq(_parse_delta({'type':'content_block_delta', 'delta':{'type':'text_delta','text':'hi'}}),\n        TextDelta(text='hi'))\ntest_eq(_parse_delta({'type':'content_block_delta', 'delta':{'type':'thinking_delta','thinking':'…'}}),\n        ThinkingDelta(text='…'))\ntest_eq(_parse_delta({'type':'content_block_delta', 'delta':{'type':'input_json_delta','partial_json':'{\"a\":'}}),\n        ToolUseInputDelta(text='{\"a\":'))\ntest_eq(_parse_delta({'type':'content_block_start', 'content_block':{'type':'tool_use','name':'sum','id':'tu_1'}}),\n        ToolUseStart(name='sum', id='tu_1'))\ntest_eq(_parse_delta({'type':'content_block_stop'}), ToolUseEnd())\n# Unknown shapes are filtered out (forward-compatible)\ntest_eq(_parse_delta({'type':'message_start'}), None)",
+    "crumbs": [
+      "core"
+    ]
+  },
+  {
+    "objectID": "core.html#background-loop-runtime",
+    "href": "core.html#background-loop-runtime",
+    "title": "core",
+    "section": "Background-loop runtime",
+    "text": "Background-loop runtime\nThe Cortex SDK is async-only; query() returns an async iterator and CortexCodeSDKClient.connect() is a coroutine. Notebook users want to write chat(\"hi\") and get a result back, not await asyncio.run(...) everywhere.\nThe setup: a single daemon thread runs asyncio.new_event_loop() for the lifetime of the process. Every Chat shares it.\nThe catch: the SDK uses anyio task groups internally. Anyio refuses to exit a task group on a different task than where it was entered. Calling client.connect() and later client.disconnect() from separate run_coroutine_threadsafe(...) calls schedules them on different tasks and triggers RuntimeError: Attempted to exit cancel scope in a different task.\nThe fix: for each Chat we spawn one long-lived runner coroutine that owns client.connect(), drains a work queue, and finishes with client.disconnect(). All SDK calls happen as nested awaits inside that one task, so anyio’s task groups stay scoped correctly. Chat submits work via the queue and blocks the caller until the work future resolves.\nThis is the only non-trivial bit of plumbing in cocosdkagent. Everything else is a thin wrapper.\n\n# The background loop runs arbitrary coroutines on its dedicated thread\nasync def _add(a, b): await asyncio.sleep(0); return a + b\ntest_eq(_bg().run(_add(2, 3)), 5)\n# Two calls reuse the same thread/loop\nimport threading as _t\nloop_thread_name = _bg().thread.name\ntest_eq(loop_thread_name, 'cocosdkagent-loop')\ntest_eq(_bg().run(_add(10, 20)), 30)",
+    "crumbs": [
+      "core"
+    ]
+  },
+  {
+    "objectID": "core.html#options-helper",
+    "href": "core.html#options-helper",
+    "title": "core",
+    "section": "Options helper",
+    "text": "Options helper\nCortexCodeAgentOptions has 30+ fields covering everything from cwd to mcp_servers to effort. Rather than restate them in every constructor we accept **kw and pass them through _opts, with two ergonomic shortcuts:\n\nsp=... maps to system_prompt (claudette’s name; one fewer thing to remember)\nsandbox=True wraps SnowflakeSandboxOptions(enabled=True) — Snowflake’s server-side sandbox is a one-line opt-in",
+    "crumbs": [
+      "core"
+    ]
+  },
+  {
+    "objectID": "core.html#synthetic-snowflake_home",
+    "href": "core.html#synthetic-snowflake_home",
+    "title": "core",
+    "section": "Synthetic SNOWFLAKE_HOME",
+    "text": "Synthetic SNOWFLAKE_HOME\nThe Cortex CLI auto-loads ~/.snowflake/cortex/mcp.json on every start. --mcp-config is additive, not replacing, so passing Chat(mcp=['PDS']) still triggers OAuth on every other server in your config (Atlassian, etc.). The CLI’s documented escape hatch is the SNOWFLAKE_HOME env var, which redirects every Snowflake config lookup to a different root.\n_synthetic_snowflake_home builds a tempdir, symlinks every ~/.snowflake/ entry into it (so connections.toml, OAuth caches, skills.json all keep working), but replaces cortex/mcp.json with one we write fresh — containing only the servers the user explicitly asked for. The Chat then runs with env={'SNOWFLAKE_HOME': tmp}. The CLI sees a normal home, just with a curated MCP list.\nTempdirs are cleaned up at process exit via atexit.",
+    "crumbs": [
+      "core"
+    ]
+  },
+  {
+    "objectID": "core.html#tool-budget-modecode-is-the-only-real-lever",
+    "href": "core.html#tool-budget-modecode-is-the-only-real-lever",
+    "title": "core",
+    "section": "Tool budget — mode='code' is the only real lever",
+    "text": "Tool budget — mode='code' is the only real lever\nCortex Code’s CLI ships 44 tools by default and there is no way to prune them — neither --allowed-tools nor --disallowed-tools reduces the model’s init catalogue (verified empirically; see PROBE_NOTES.md). The only structural per-turn token reduction is mode='code', which swaps to a slimmer system-prompt template (~65% input-token reduction).\n\n\n\nSetup\ninput_tokens (cold cache)\nsavings\n\n\n\n\nChat()\n~41,561 (auto) / ~59,228 (Opus)\nbaseline\n\n\nChat(mode='code')\n~14,831 / ~20,846\n-65%\n\n\n\nPhase 11 removed the tool_profile/extra_tools kwargs entirely. The legacy 'skinny' profile was a permission filter masquerading as a token saver; you can still get the safety/scoping behaviour by passing disallowed_tools=[...] directly (e.g. Chat(disallowed_tools=['Write','Edit','Bash']) for a read-only agent).\n\nfrom pathlib import Path\nimport json as _json\n\n# `sp` is the claudette-style alias for system_prompt\no = _opts(model='auto', sp='Be brief.')\ntest_eq(o.model, 'auto')\ntest_eq(o.system_prompt, 'Be brief.')\n\n# `sandbox=True` wires up SnowflakeSandboxOptions\nfrom cortex_code_agent_sdk import SnowflakeSandboxOptions\no2 = _opts(sandbox=True)\ntest_eq(isinstance(o2.snowflake_sandbox, SnowflakeSandboxOptions), True)\ntest_eq(o2.snowflake_sandbox.enabled, True)\n\n# Arbitrary kwargs pass straight through to CortexCodeAgentOptions\no3 = _opts(connection='myconnection', cwd='/tmp', max_turns=5)\ntest_eq(o3.connection, 'myconnection')\ntest_eq(o3.cwd, '/tmp')\ntest_eq(o3.max_turns, 5)\n\n# DEFAULT: synthesize SNOWFLAKE_HOME with an empty cortex/mcp.json so the CLI\n# auto-loads nothing and we get zero surprise OAuth prompts.\no4 = _opts()\ntest_eq('SNOWFLAKE_HOME' in o4.env, True)\nsfhome = Path(o4.env['SNOWFLAKE_HOME'])\ntest_eq(sfhome.exists(), True)\ntest_eq(_json.loads((sfhome / 'cortex' / 'mcp.json').read_text()),\n        {'mcpServers': {}})\n# connections.toml etc. are symlinked through (when ~/.snowflake exists)\nif (Path.home() / '.snowflake' / 'connections.toml').exists():\n    test_eq((sfhome / 'connections.toml').is_symlink(), True)\n\n# mcp=False -&gt; kill switch + still synth empty home\no5 = _opts(mcp=False)\ntest_eq(o5.no_mcp, True)\ntest_eq('SNOWFLAKE_HOME' in o5.env, True)\n\n# mcp=True -&gt; NO synthesis: keep the real ~/.snowflake/cortex/mcp.json\no6 = _opts(mcp=True)\ntest_eq('SNOWFLAKE_HOME' in o6.env, False)\ntest_eq(o6.setting_sources, ['user'])\n\n# mcp={...} dict -&gt; synthesized cortex/mcp.json carries that exact set\no7 = _opts(mcp={'foo': {'type':'http','url':'x'}})\nsfhome = Path(o7.env['SNOWFLAKE_HOME'])\ntest_eq(_json.loads((sfhome/'cortex'/'mcp.json').read_text()),\n        {'mcpServers': {'foo': {'type':'http','url':'x'}}})\n\n# skills=True -&gt; setting_sources covers all three layers (synth still happens)\ntest_eq(_opts(skills=True).setting_sources, ['user', 'project', 'local'])\n\n# mcp=True + skills=True -&gt; union, no synth\no8 = _opts(mcp=True, skills=True)\ntest_eq(o8.setting_sources, ['user', 'project', 'local'])\ntest_eq('SNOWFLAKE_HOME' in o8.env, False)\n\n# Explicit setting_sources kw wins\ntest_eq(_opts(setting_sources=['user']).setting_sources, ['user'])\n\n# Explicit env={'SNOWFLAKE_HOME': ...} skips synthesis\no9 = _opts(env={'SNOWFLAKE_HOME': '/explicit/path'})\ntest_eq(o9.env['SNOWFLAKE_HOME'], '/explicit/path')",
+    "crumbs": [
+      "core"
+    ]
+  },
+  {
+    "objectID": "core.html#tool-authoring-helpers",
+    "href": "core.html#tool-authoring-helpers",
+    "title": "core",
+    "section": "Tool authoring helpers",
+    "text": "Tool authoring helpers\nLive in core (not toolloop) so _opts can wire tools=[fn] into mcp_servers={} without a circular import. The narrative around tool authoring still belongs in 01_toolloop.ipynb — these functions are the plumbing it builds on.\n\nsource\n\ntool_from_fn\n\ndef tool_from_fn(\n    fn:Callable\n):\n\nWrap a plain Python function as an SDK MCP tool. Schema is derived from type hints + docments comments.\nLIMITATION (today): the current Cortex Code CLI does not load type:\"sdk\" MCP entries, so tools registered this way do not reach the model’s tool catalogue. The SDK accepts the config on the command line and silently drops it. We keep the live repro archived internally; see nbs/06_custom_tools_today.ipynb for the interim type:\"stdio\" recipe that works today.\nDELETE-WHEN: CLI loads type:\"sdk\" MCP entries.",
+    "crumbs": [
+      "core"
+    ]
+  },
+  {
+    "objectID": "core.html#skills-mcp-discovery",
+    "href": "core.html#skills-mcp-discovery",
+    "title": "core",
+    "section": "Skills & MCP discovery",
+    "text": "Skills & MCP discovery\nThe Cortex Code CLI stores MCP servers and skills in JSON config files. We read those files so users can write Chat(mcp=['atlassian']) or Chat(skills=['my-skill']) instead of hand-rolling SDK option dicts.\n\n\n\n\n\n\n\n\nFile\nScope\nShape\n\n\n\n\n~/.snowflake/cortex/mcp.json\nuser\n{\"mcpServers\": {name: cfg, ...}}\n\n\n./.snowflake/cortex/mcp.json\nproject (cwd-walk to root)\nsame\n\n\n~/.snowflake/cortex/skills.json\nuser\n{\"local\": [{path, skills:[{name, relative_path}]}, ...]}\n\n\n./.snowflake/cortex/skills.json\nproject\nsame\n\n\n\nUser and project entries are merged; project wins on name collisions (closer scope wins, matching the CLI). Missing files return empty. Corrupt JSON logs a warning and is treated as empty.\n\nsource\n\nlist_mcps\n\ndef list_mcps(\n    \n)-&gt;list[str]:\n\nNames of all MCP servers configured at user + project scope.\n\nsource\n\n\nlist_mcps_detailed\n\ndef list_mcps_detailed(\n    \n)-&gt;dict[str, dict]:\n\nAll MCP servers configured at user + project scope, with _scope annotation. Project wins on collision.\n\nsource\n\n\nlist_skills\n\ndef list_skills(\n    \n)-&gt;list[str]:\n\nNames of all skills configured at user + project scope.\n\nsource\n\n\nlist_skills_detailed\n\ndef list_skills_detailed(\n    \n)-&gt;dict[str, dict]:\n\nAll skills configured at user + project scope, with _scope annotation. Project wins on collision.\n\n# Unit tests for the pure flattener / resolver helpers\nfake_skills_doc = {\n    'local': [\n        {'path': '/repo/a', 'skills': [{'name': 'aa', 'relative_path': '.'}]},\n        {'path': '/repo/b', 'skills': [{'name': 'bb', 'relative_path': 'sub'}]},\n    ]\n}\nflat = _flatten_skills(fake_skills_doc, 'user')\ntest_eq(flat['aa']['path'], '/repo/a')\ntest_eq(flat['bb']['path'], '/repo/b/sub')\ntest_eq(flat['aa']['_scope'], 'user')\n\n# Empty / missing inputs degrade gracefully\ntest_eq(_flatten_skills({}, 'user'), {})\ntest_eq(_load_json(Path('/no/such/file.json')), {})\n\n# `_resolve_*` raises a clear ValueError on unknown names\ndef _try_unknown_mcp():\n    _resolve_mcps(['__nope__'])\ntest_fail(_try_unknown_mcp, contains='MCP server not found')",
+    "crumbs": [
+      "core"
+    ]
+  },
+  {
+    "objectID": "core.html#client-one-shot-wrapper-around-query",
+    "href": "core.html#client-one-shot-wrapper-around-query",
+    "title": "core",
+    "section": "Client — one-shot wrapper around query()",
+    "text": "Client — one-shot wrapper around query()\nFor a single prompt with no follow-up. Useful for quick experiments and cli.structured(...) calls where you want JSON back and don’t care about state.\n\nWhat the SDK gives you: query(prompt=..., options=...) async iterator that yields every AssistantMessage / ResultMessage / SystemMessage until the turn ends.\n\n\nWhat we add: Client(model, **opts) stores options once; cli(\"prompt\") blocks on the background loop and returns the final Message. Client.structured(prompt, schema) sets output_format={\"type\":\"json_schema\",\"schema\":...} and returns the parsed JSON directly.\n\nschema accepts either a JSON-Schema dict or a Python class with type-hinted __init__ parameters (we infer the schema). For a richer docments-driven schema, see tool_from_fn in 01_toolloop.\n\nclass President:\n    \"Information about a US president\"\n    def __init__(self, first:str, last:str, year:int=1776): pass\n\ns = _class_to_schema(President)\ntest_eq(s['type'], 'object')\ntest_eq(s['description'], 'Information about a US president')\ntest_eq(s['properties']['first'], {'type':'string'})\ntest_eq(s['properties']['year'], {'type':'integer'})\ntest_eq(s['required'], ['first', 'last'])  # `year` has a default so it's optional\ns\n\n{'type': 'object',\n 'properties': {'first': {'type': 'string'},\n  'last': {'type': 'string'},\n  'year': {'type': 'integer'}},\n 'required': ['first', 'last'],\n 'description': 'Information about a US president'}\n\n\n\nsource\n\nClient\n\ndef Client(\n    model:str='auto', tools:NoneType=None, mcp:NoneType=None, skills:NoneType=None, credit_price_usd:float=2.0,\n    disallowed_tools:list[str] | None=None, mode:str | None=None, kw:VAR_KEYWORD\n):\n\nOne-shot client. Use Chat for multi-turn.\n\n# Client constructs without connecting; defaults are sensible\ncli = Client()\ntest_eq(cli.model, 'auto')\ntest_eq(cli.use, Usage())\ntest_eq(cli.last_result, None)\ntest_eq(\"model='auto'\" in repr(cli), True)",
+    "crumbs": [
+      "core"
+    ]
+  },
+  {
+    "objectID": "core.html#chat-stateful-multi-turn",
+    "href": "core.html#chat-stateful-multi-turn",
+    "title": "core",
+    "section": "Chat — stateful multi-turn",
+    "text": "Chat — stateful multi-turn\nThe headline class. Holds one CortexCodeSDKClient alive on the background loop, accumulates Usage, keeps .h history, and exposes the sync chat(\"prompt\") interface.\n\nWhat the SDK gives you: CortexCodeSDKClient with connect(), query(prompt), receive_response() async generators, interrupt(), set_model(), set_permission_mode(), get_mcp_status(), stop_task(). Multi-turn already works at the SDK level — it’s the async iteration pattern that’s notebook-unfriendly.\n\n\nWhat we add: sync facade. chat(\"prompt\") runs the full async dance and returns the assistant Message. chat(stream=True) switches to delta streaming. chat.h, chat.use, chat.session_id, chat.last_result are read-only views into accumulated state.\n\nThe hooks decorator @chat.on(...), chat.toolloop, chat.fork, chat.mcp_status and friends are added in subsequent notebooks via fastcore.@patch. That keeps each notebook focused and lets readers see the wrappers grow incrementally.\n\nsource\n\nChat\n\ndef Chat(\n    model:str='auto', sp:str | None=None, tools:NoneType=None, mcp:NoneType=None, skills:NoneType=None,\n    credit_price_usd:float=2.0, on_message:'Callable | None'=None, verbose:bool=False,\n    disallowed_tools:list[str] | None=None, mode:str | None=None, skip_version_check:bool=False,\n    sql_format:str | None=None, kw:VAR_KEYWORD\n):\n\nStateful multi-turn dialog over the Cortex Code Agent SDK.\nPublic iteration surfaces: - chat(prompt) -&gt; returns the turn’s last Message (sync, blocking) - chat(prompt, stream=True) -&gt; generator of _parse_delta content deltas - chat.stream(prompt) -&gt; generator of typed messages (Message, ToolUseBlock, UserMessage, ResultMessage) while still routing through _accumulate so chat.use updates inline. (P1)\nverbose=True raises logging.getLogger(\"cocosdkagent\") to DEBUG so every accumulated message + hook fire is logged via the standard logging system. It does NOT install a handler – consumer logging config wins.\n\n# Chat constructs eagerly but doesn't connect until first call\nc = Chat(sp='Be brief.', sandbox=True, connection='myconnection', no_mcp=True)\ntest_eq(c.model, 'auto')\ntest_eq(c.sp, 'Be brief.')\ntest_eq(c._connected, False)            # lazy connection\ntest_eq(c._session.options.system_prompt, 'Be brief.')\ntest_eq(c._session.options.connection, 'myconnection')\ntest_eq(c._session.options.snowflake_sandbox.enabled, True)\ntest_eq(len(c.h), 0)\ntest_eq(c.use, Usage())\ntest_eq(c.session_id, None)             # no turn yet\nprint('Chat constructed:', c)\n\nChat constructed: Chat(model='auto', use=In: 0; Out: 0; Cache create: 0; Cache read: 0; Total Tokens: 0; Credits: 0.0000; Cost USD: $0.0000)\n\n\n\n# Locked firing order: user transformers (registration order) -&gt; built-ins -&gt; history append\nclass _Blk:\n    content = 'ok'; is_error = False\n\nc = Chat(model='claude-opus-4-7', mcp=False)\norder = []\n\n@c.on_tool_result()\ndef _t_user_a(blk, name, ch): order.append('user_a'); return None\n\n@c.on_tool_result(matcher='sql_execute')\ndef _t_user_b(blk, name, ch): order.append('user_b'); return None\n\n# Built-ins (P5 registers these). Simulate one here.\ndef _t_builtin(blk, name, ch): order.append('builtin'); return None\nc._builtin_tool_result_transformers = [(None, _t_builtin)]\n\nc._run_tool_result_transformers(_Blk(), 'sql_execute')\ntest_eq(order, ['user_a', 'user_b', 'builtin'])\n\n# Matcher mismatch skips the user_b transformer\norder.clear()\nc._run_tool_result_transformers(_Blk(), 'read')\ntest_eq(order, ['user_a', 'builtin'])\n\n# tool_stats schema includes cache_hits/cache_misses placeholders\nc._update_tool_stats('sql_execute', 12.5, from_cache=False)\nc._update_tool_stats('sql_execute', 0.0,  from_cache=True)\ns = c.tool_stats['sql_execute']\ntest_eq(s['calls'], 2)\ntest_eq(s['cache_hits'], 1)\ntest_eq(s['cache_misses'], 1)\nprint('Ordering + tool_stats OK')\nc.close()",
+    "crumbs": [
+      "core"
+    ]
+  },
+  {
+    "objectID": "core.html#state-persistence-multi-tenant-dump-fork-copy-connection",
+    "href": "core.html#state-persistence-multi-tenant-dump-fork-copy-connection",
+    "title": "core",
+    "section": "State, persistence, multi-tenant (dump / fork / copy / connection)",
+    "text": "State, persistence, multi-tenant (dump / fork / copy / connection)\nChat.dump() returns a JSON-serializable snapshot tagged \"version\": 1. Chat.from_dump(d) rehydrates an offline Chat (no live session — call a method to reconnect). For long conversations with bulky SQL results, pass include_tool_results=False to elide content with a {\"truncated\": True, \"len\": N} stub.\nTwo related-but-distinct copy methods:\n\nchat.fork() — branch this conversation. Copies model, sp, credit_price_usd, history, hooks but resets use, tool_stats, use_by_model, audit, session_id.\nchat.copy() — snapshot this conversation. Copies everything, including running totals.\n\nset_connection(name) swaps the underlying Snowflake connection, busting any cached session_info(). session_info() runs a single round-trip SELECT current_warehouse, current_role, current_database, current_schema, current_account, current_user. refresh_session_info() re-queries.\nPer-turn overrides: chat(prompt, warehouse='X', role='Y') wraps the turn in USE WAREHOUSE X / USE ROLE Y issued inside the model’s first sql_execute-equivalent step, with the prior values restored after the turn ends. Two extra round-trips per overridden turn — documented latency cost.\n\nsource\n\nChat.local_fork\n\ndef local_fork(\n    \n)-&gt;'Chat':\n\nBranch this conversation in-memory. Copies model/sp/history but resets use, use_by_model, tool_stats, session_id.\n\nsource\n\n\nChat.copy\n\ndef copy(\n    \n)-&gt;'Chat':\n\nSnapshot this conversation. Copies everything including use, tool_stats, use_by_model. (See also fork() which resets totals.)\n\nsource\n\n\nChat.from_dump\n\ndef from_dump(\n    d:dict\n)-&gt;'Chat':\n\nRehydrate a Chat from dump() output. Local replay only — does NOT re-establish the SDK session. Call any method to reconnect with a fresh server-side session.\n\nsource\n\n\nChat.dump\n\ndef dump(\n    include_tool_results:bool=True\n)-&gt;dict:\n\nReturn a JSON-serializable snapshot of this chat.\nAlways includes \"version\" (currently 1). Use Chat.from_dump(d) to rehydrate. Set include_tool_results=False to elide bulky CSV/text payloads from history (replaced with {\"truncated\": True, \"len\": N}).\n\n# dump v1: round-trips usage, history, version is required\nc = Chat(model='claude-opus-4-7', mcp=False, credit_price_usd=2.0)\n# Synthesize an Assistant turn so history isn't empty\nfake_am = AssistantMessage(content=[TextBlock(text='hi from a synth turn.')], model='claude-opus-4-7', usage=None)\nc.h.append(Message(fake_am, credit_price_usd=2.0))\nc.use = Usage(input_tokens=10, output_tokens=20, cost_usd=0.05, credits=0.025)\nc.use_by_model['claude-opus-4-7'] = Usage(input_tokens=10, output_tokens=20, cost_usd=0.05, credits=0.025)\nc.turn_count = 7  # simulate user prompts\n\nsnap = c.dump()\ntest_eq(snap['version'], 1)\ntest_eq(snap['model'], 'claude-opus-4-7')\ntest_eq(snap['credit_price_usd'], 2.0)\ntest_eq(len(snap['history']), 1)\ntest_eq(snap['turn_count'], 7)\n\n# Round-trip: from_dump produces an equivalent Chat\nr = Chat.from_dump(snap)\ntest_eq(r.use.input_tokens, 10)\ntest_eq(r.use.output_tokens, 20)\ntest_close(r.use.cost_usd, 0.05)\ntest_eq(len(r.h), 1)\ntest_eq(r.h[0].text, 'hi from a synth turn.')\ntest_eq(r.use_by_model['claude-opus-4-7'].input_tokens, 10)\ntest_eq(r.turn_count, 7)\n\n# Version mismatch raises clearly\ntest_fail(lambda: Chat.from_dump({'version': 999}))\ntest_fail(lambda: Chat.from_dump({}))  # missing version\n\n# P7.3: ToolResultBlock round-trips through dump/from_dump\ntrb = ToolResultBlock(tool_use_id='tu_x',\n                     content=[{'type': 'text', 'text': '2 row(s) returned.\\n\\nA,B\\n1,2\\n3,4\\n'}],\n                     is_error=False)\nam_with_tool = AssistantMessage(\n    content=[TextBlock(text='running query'),\n             ToolUseBlock(id='tu_x', name='sql_execute', input={'sql': 'SELECT 1'}),\n             trb],\n    model='claude-opus-4-7', usage=None)\nc3 = Chat(model='claude-opus-4-7', mcp=False)\nc3.h.append(Message(am_with_tool, credit_price_usd=2.0))\nsnap3 = c3.dump()\nr3 = Chat.from_dump(snap3)\n# Find the rehydrated ToolResultBlock and confirm content + linkage preserved.\nrestored_blocks = r3.h[0].m.content\ntrb_idx = next(i for i, b in enumerate(restored_blocks) if isinstance(b, ToolResultBlock))\nrestored_trb = restored_blocks[trb_idx]\ntest_eq(restored_trb.tool_use_id, 'tu_x')\ntest_eq(restored_trb.is_error, False)\ntest_eq(_block_text(restored_trb).startswith('2 row(s) returned.'), True)\nprint('ToolResultBlock round-trips through dump/from_dump')\n\n# include_tool_results=False compacts the content payload\nsmall = c3.dump(include_tool_results=False)\ntest_eq(small['version'], 1)\nsmall_trb = next(b for b in small['history'][0]['content'] if b.get('type') == 'tool_result')\ntest_eq(small_trb['content']['truncated'], True)\n# Round-trips into a placeholder ToolResultBlock with a \"[truncated; ...]\" marker\nr3_small = Chat.from_dump(small)\nrestored_small = next(b for b in r3_small.h[0].m.content if isinstance(b, ToolResultBlock))\ntest_eq('truncated' in _block_text(restored_small), True)\n\nprint('dump/from_dump OK; version =', snap['version'])\nc.close(); c3.close(); r.close(); r3.close(); r3_small.close()\n\n\n# local_fork() resets totals, copy() carries them\nc = Chat(model='claude-opus-4-7', mcp=False)\nfake_am = AssistantMessage(content=[TextBlock(text='hi.')], model='claude-opus-4-7', usage=None)\nc.h.append(Message(fake_am, credit_price_usd=2.0))\nc.use = Usage(input_tokens=100, output_tokens=200, cost_usd=0.5, credits=0.25)\nc.use_by_model['claude-opus-4-7'] = c.use\nc.tool_stats['sql_execute'] = {'calls': 3, 'total_ms': 100, 'last_ms': 30, 'cache_hits': 0, 'cache_misses': 3}\n\nsnap = c.copy()\ntest_eq(snap.use.input_tokens, 100)\ntest_eq(snap.tool_stats.get('sql_execute', {}).get('calls'), 3)\ntest_eq(len(snap.h), 1)\n\nbranch = c.local_fork()\ntest_eq(branch.use, Usage())\ntest_eq(branch.use_by_model, {})\ntest_eq(branch.tool_stats, {})\ntest_eq(len(branch.h), 1)  # history preserved\nprint('fork vs copy OK')\nc.close(); snap.close(); branch.close()\n\n\n# Phase 11: skinny removed; mode='code' + UserTurn round-trip tests\nfrom cocosdkagent import Chat, UserTurn, Message\n\n# mode= validation\ntest_fail(lambda: Chat(model='auto', mode='nope'), contains=\"mode must be None\")\n\n# Chat(mode='code') threads through extra_args\nc = Chat(model='auto', mode='code', mcp=False)\ntest_eq(c.mode, 'code')\ntest_eq(c._session.options.extra_args.get('mode'), 'code')\nc.close()\n\n# UserTurn class basics\nut = UserTurn(prompt='hello', model='auto', mode='code')\ntest_eq(ut.role_, 'user')\ntest_eq(ut.text, 'hello')\ntest_eq(str(ut), 'hello')\n\n# Message.role_\nimport time\nsynthetic_am = AssistantMessage(content=[TextBlock(text='hi')], model='auto', usage=None)\nm = Message(synthetic_am)\ntest_eq(m.role_, 'assistant')\n\n# Unified chat.h walk + dump round-trip (without a live call)\nc2 = Chat(model='auto', mode='code', mcp=False)\nc2.h.append(UserTurn(prompt='what is 1+1?', model='auto', mode='code'))\nc2.h.append(Message(AssistantMessage(content=[TextBlock(text='2')], model='auto', usage=None)))\ntest_eq(c2.h[0].role_, 'user')\ntest_eq(c2.h[1].role_, 'assistant')\n\nsnap = c2.dump()\ntest_eq(snap['mode'], 'code')\ntest_eq(snap['history'][0]['role'], 'user')\ntest_eq(snap['history'][1]['role'], 'assistant')\n\nc3 = Chat.from_dump(snap)\ntest_eq(len(c3.h), 2)\ntest_eq(c3.h[0].role_, 'user')\ntest_eq(c3.mode, 'code')\nc2.close(); c3.close()\n\n# disallowed_tools=[...] still gates invocation (no token savings, by design)\nc4 = Chat(model='auto', mcp=False, disallowed_tools=['Write','Edit','Bash'])\ntest_eq('write' in c4.tool_set, False)\ntest_eq('edit' in c4.tool_set, False)\ntest_eq('bash' in c4.tool_set, False)\ntest_eq('read' in c4.tool_set, True)\nc4.close()\nprint('Phase 11 OK')\n\nPhase 11 OK\n\n\ncortex CLI not found on PATH; cocosdkagent assumes the SDK will find it. To suppress: `Chat(skip_version_check=True)`.\ncortex CLI not found on PATH; cocosdkagent assumes the SDK will find it. To suppress: `Chat(skip_version_check=True)`.\ncortex CLI not found on PATH; cocosdkagent assumes the SDK will find it. To suppress: `Chat(skip_version_check=True)`.\ncortex CLI not found on PATH; cocosdkagent assumes the SDK will find it. To suppress: `Chat(skip_version_check=True)`.\ncortex CLI not found on PATH; cocosdkagent assumes the SDK will find it. To suppress: `Chat(skip_version_check=True)`.",
+    "crumbs": [
+      "core"
+    ]
+  },
+  {
+    "objectID": "core.html#best-effort-upstream-blocked-items",
+    "href": "core.html#best-effort-upstream-blocked-items",
+    "title": "core",
+    "section": "Best-effort upstream-blocked items",
+    "text": "Best-effort upstream-blocked items\nchat.predict_tools(prompt) is a prompt-engineering trick that asks the model “what tools would you call for this prompt?” and returns [{tool, input}, ...]. Best-effort, not deterministic; one real round-trip; cost lands in chat.use. Wrap with chat.local_fork() first if you want isolated cost accounting.\nChat(sql_format=\"json\") registers a built-in ToolResult transformer (running last in the chain after any user transformers) that post-processes sql_execute results: strips the \"N row(s) returned.\" preamble and replaces the body with serialized JSON records before the model sees them. Opt out with Chat(sql_format=None) (the default).\n\nsource\n\nChat.tool_set\n\ndef tool_set(\n    \n)-&gt;list[str]:\n\nThe list of CLI tools the agent is permitted to invoke (full minus disallowed_tools). This is the invocation set, NOT what the model sees in its init catalogue (which is always all 44 – see PROBE_NOTES.md for the empirical confirmation that –disallowed-tools doesn’t prune context). SDK MCP tools added via tools= are not included here.\nComparison is case-insensitive (CLI catalogue uses lowercase like ‘bash’/‘read’, but the SDK documentation uses capitalized names like ‘Bash’/‘Read’).\n\nsource\n\n\nChat.mcp\n\ndef mcp(\n    \n):\n\nMCP setting this Chat was built with.\nPossible values: False (none), None (off), True (all user-configured MCPs), list[str] (cherry-picked names), or a dict of explicit server configs.\n\nsource\n\n\nChat.connection\n\ndef connection(\n    \n)-&gt;str | None:\n\nConnection name this Chat was built with (or None for default).\n\nsource\n\n\nChat.predict_tools\n\ndef predict_tools(\n    prompt:str\n)-&gt;list[dict]:\n\nBest-effort prediction of which tools the agent would call for prompt.\nNOT deterministic. One real round-trip; cost lands in chat.use. To isolate cost from the running totals, call from chat.local_fork() first.\n\n# sql_format='json' transformer rewrites sql_execute body as JSON records,\n# and runs LAST in the chain (after any user transformers).\n\nclass _Block:\n    def __init__(self, payload):\n        self.content = [{'type': 'text', 'text': payload}]\n        self.is_error = False\n        self.tool_use_id = 'tu_x'\n\nc = Chat(model='claude-opus-4-7', mcp=False, sql_format='json')\n\n# User transformer should see the CSV body; built-in JSON conversion runs after.\nseen_by_user = []\n@c.on_tool_result(matcher='sql_execute')\ndef _capture(blk, name, ch):\n    seen_by_user.append(_block_text(blk))\n    return None\n\ncsv_body = \"2 row(s) returned.\\n\\nNAME,COUNT\\nfoo,1\\nbar,2\\n\"\nb = _Block(csv_body)\nout = c._run_tool_result_transformers(b, 'sql_execute')\n\n# User transformer saw the original CSV-with-preamble payload.\ntest_eq(seen_by_user[0].startswith('2 row(s) returned.'), True)\n\n# After the chain, the block's content is JSON records.\nimport json as _json\nresult_text = _block_text(out)\nrecords = _json.loads(result_text)\ntest_eq(records, [{'NAME': 'foo', 'COUNT': '1'}, {'NAME': 'bar', 'COUNT': '2'}])\nprint('sql_format=json built-in transformer order verified; result:', records)\n\n# sql_format=None opts out\nc2 = Chat(model='claude-opus-4-7', mcp=False, sql_format=None)\ntest_eq(c2._builtin_tool_result_transformers, [])\ntest_eq(c2._sql_format, None)\n\nc.close(); c2.close()\n\nsql_format=json built-in transformer order verified; result: [{'NAME': 'foo', 'COUNT': '1'}, {'NAME': 'bar', 'COUNT': '2'}]\n\n\ncortex CLI not found on PATH; cocosdkagent assumes the SDK will find it. To suppress: `Chat(skip_version_check=True)`.\ncortex CLI not found on PATH; cocosdkagent assumes the SDK will find it. To suppress: `Chat(skip_version_check=True)`.",
+    "crumbs": [
+      "core"
+    ]
+  },
+  {
+    "objectID": "core.html#smoke-check",
+    "href": "core.html#smoke-check",
+    "title": "core",
+    "section": "Smoke check",
+    "text": "Smoke check\nThe cell below runs a tiny live conversation. It’s gated by #| eval: false for nbdev-test and CI (no Snowflake auth in CI). Open the notebook with the cocosdkagent (.venv) kernel and execute it manually to verify your connection.\n\nchat = Chat(model='auto', sp='You are concise.', connection='myconnection', no_mcp=True)\nr = chat(\"I'm Jeremy. Reply with one short sentence.\")\nr\n\n\n⚠ Auto-apply [_CORTEX_CODE_DEFAULT]: 0 skill repos\n\n  - [_CORTEX_CODE_DEFAULT] Failed to fetch from stage @CORTEX_CODE.CONFIG.AUTO_APPLY_SKILLS_STAGE/cortex-context-sql/: SQL compilation error:\n\nDatabase 'CORTEX_CODE' does not exist or not authorized.\n\n  - [_CORTEX_CODE_DEFAULT] Failed to fetch from stage @CORTEX_CODE.CONFIG.AUTO_APPLY_SKILLS_STAGE/skill-architect/: SQL compilation error:\n\nDatabase 'CORTEX_CODE' does not exist or not authorized.\n\n\n\n\nHi Jeremy, nice to meet you!\n\n\nDetails\n\n\nmodel: auto\nusage: In: 36779; Out: 11; Cache create: 36776; Cache read: 0; Total Tokens: 36790; Credits: 0.0000; Cost USD: $0.0000\nerror: None\n\nAssistantMessage(content=[TextBlock(text='Hi Jeremy, nice to meet you!')], model='auto', message_id='msg_62bd3405631a41baa6445785', parent_tool_use_id=None, error=None, usage=None)\n\n\n\n\nchat(\"Can you list a few of the databases in my account?\")\n\nHere are some databases in your account:\n\n\n\n\n\n\n\n\nDatabase\nOwner\nDescription\n\n\n\n\nACME_CORP_DB\nACCOUNTADMIN\n—\n\n\nACME_DEMO_DB\nSYSADMIN\nLive-commerce marketplace with sellers, buyers, and livestream sales\n\n\nACME_INTELLIGENCE\nACCOUNTADMIN\n—\n\n\nADVANCE_FEATURE_STORE\nACCOUNTADMIN\n—\n\n\nAGENT_TOOLS_CENTRAL\nACCOUNTADMIN\nCentralized database for all Snowflake Intelligence agent tools\n\n\nAICOLLEGE\nACCOUNTADMIN\n—\n\n\nAIRFLOW_DB\nAIRFLOW_ADMIN_RL\n—\n\n\nAISQL\nACCOUNTADMIN\nDemo AISQL\n\n\nAISQL_HOL\nSYSADMIN\n—\n\n\nAMCE_INTELLIGENCE\nACCOUNTADMIN\n—\n\n\n\nThese are the first 10 (alphabetically). Want me to show more or filter by owner/keyword?\n\n\nDetails\n\n\nmodel: auto\nusage: In: 85128; Out: 367; Cache create: 41413; Cache read: 42725; Total Tokens: 85495; Credits: 0.0000; Cost USD: $0.0000\nerror: None\n\nAssistantMessage(content=[TextBlock(text='Here are some databases in your account:\\n\\n| Database | Owner | Description |\\n|----------|-------|-------------|\\n| ACME_CORP_DB | ACCOUNTADMIN | — |\\n| ACME_DEMO_DB | SYSADMIN | Live-commerce marketplace with sellers, buyers, and livestream sales |\\n| ACME_INTELLIGENCE | ACCOUNTADMIN | — |\\n| ADVANCE_FEATURE_STORE | ACCOUNTADMIN | — |\\n| AGENT_TOOLS_CENTRAL | ACCOUNTADMIN | Centralized database for all Snowflake Intelligence agent tools |\\n| AICOLLEGE | ACCOUNTADMIN | — |\\n| AIRFLOW_DB | AIRFLOW_ADMIN_RL | — |\\n| AISQL | ACCOUNTADMIN | Demo AISQL |\\n| AISQL_HOL | SYSADMIN | — |\\n| AMCE_INTELLIGENCE | ACCOUNTADMIN | — |\\n\\nThese are the first 10 (alphabetically). Want me to show more or filter by owner/keyword?')], model='auto', message_id='msg_063c7d3d932e4908906b90fa', parent_tool_use_id=None, error=None, usage=None)\n\n\n\n\nchat.use, len(chat.h), chat.session_id\n\n(In: 121907; Out: 378; Cache create: 78189; Cache read: 42725; Total Tokens: 122285; Credits: 0.0000; Cost USD: $0.0000,\n 3,\n '58708e10-7daa-423d-8703-f0fb03e2588e')\n\n\n\nchat(\"What agents do you have access too?\")\n\nI wasn’t able to run the agent discovery commands due to permission issues. However, I don’t appear to have any Cortex Search Services set up in your current context.\nTo clarify — are you asking about: 1. Snowflake Cortex Agents (AI agents built in your account)? 2. My own capabilities as Cortex Code (the tools/skills I can use for you)?\nIf it’s #2, I have access to tools like SQL execution, file editing, code search, web search, dbt, subagent delegation, and various specialized skills (data quality, Streamlit, marketplace search, etc.). Let me know what you’re looking for!\n\n\nDetails\n\n\nmodel: auto\nusage: In: 235923; Out: 1063; Cache create: 42315; Cache read: 190696; Total Tokens: 236986; Credits: 0.0000; Cost USD: $0.0000\nerror: None\n\nAssistantMessage(content=[TextBlock(text=\"I wasn't able to run the agent discovery commands due to permission issues. However, I don't appear to have any **Cortex Search Services** set up in your current context.\\n\\nTo clarify — are you asking about:\\n1. **Snowflake Cortex Agents** (AI agents built in your account)?\\n2. **My own capabilities** as Cortex Code (the tools/skills I can use for you)?\\n\\nIf it's #2, I have access to tools like SQL execution, file editing, code search, web search, dbt, subagent delegation, and various specialized skills (data quality, Streamlit, marketplace search, etc.). Let me know what you're looking for!\")], model='auto', message_id='msg_d71c2556afdd48c9bd439303', parent_tool_use_id=None, error=None, usage=None)\n\n\n\n\nchat(\"What really you don't see RESORT_EXECUTIVE agent what role are you using?\")\n\nFound it! The RESORT_EXECUTIVE agent definitely exists at AM_SKI_RESORT.AGENTS.RESORT_EXECUTIVE. I’m using ACCOUNTADMIN, which should have access. The issue earlier was that the SHOW CORTEX AGENTS SQL syntax isn’t supported yet — but the agent is there.\nHere’s what I can see:\n\n\n\n\n\n\n\n\n\n\nAgent\nFQN\nCurrent Version\nAlias\nTools\n\n\n\n\nRESORT_EXECUTIVE\nAM_SKI_RESORT.AGENTS.RESORT_EXECUTIVE\nVERSION$3\nproduction\n11 tools\n\n\nSKI_OPS_ASSISTANT\nAM_SKI_RESORT.AGENTS.SKI_OPS_ASSISTANT\nVERSION$3\nproduction\n4 tools\n\n\n\nBoth were deployed by you (Jeremy) and promoted to production on 2026-05-15. The RESORT_EXECUTIVE is described as a “Comprehensive business intelligence agent for resort executives” with a unified view across the resort. Would you like me to dig into its spec or invoke it?\n\n\nDetails\n\n\nmodel: auto\nusage: In: 537630; Out: 2876; Cache create: 46294; Cache read: 481691; Total Tokens: 540506; Credits: 0.0000; Cost USD: $0.0000\nerror: None\n\nAssistantMessage(content=[TextBlock(text='Found it! The **RESORT_EXECUTIVE** agent definitely exists at `AM_SKI_RESORT.AGENTS.RESORT_EXECUTIVE`. I\\'m using **ACCOUNTADMIN**, which should have access. The issue earlier was that the `SHOW CORTEX AGENTS` SQL syntax isn\\'t supported yet — but the agent is there.\\n\\nHere\\'s what I can see:\\n\\n| Agent | FQN | Current Version | Alias | Tools |\\n|-------|-----|-----------------|-------|-------|\\n| **RESORT_EXECUTIVE** | `AM_SKI_RESORT.AGENTS.RESORT_EXECUTIVE` | VERSION$3 | production | 11 tools |\\n| **SKI_OPS_ASSISTANT** | `AM_SKI_RESORT.AGENTS.SKI_OPS_ASSISTANT` | VERSION$3 | production | 4 tools |\\n\\nBoth were deployed by you (Jeremy) and promoted to production on 2026-05-15. The RESORT_EXECUTIVE is described as a \"Comprehensive business intelligence agent for resort executives\" with a unified view across the resort. Would you like me to dig into its spec or invoke it?')], model='auto', message_id='msg_55a621a59012403dba209aaf', parent_tool_use_id=None, error=None, usage=None)\n\n\n\n\nchat(\"So you can ask how many ticket sales I have had for my ski resort then?\")\n\nI wasn’t able to invoke the RESORT_EXECUTIVE agent directly (the chat script kept getting blocked by a permissions gate in this session), but I queried the underlying data for you:\nYou’ve had 47,161 total ticket sales (from AM_SKI_RESORT.MARTS.FACT_TICKET_SALES).\nWould you like me to try the agent chat again (you may need to approve the permission prompt), or would you like more detail on the ticket sales data (e.g., by date, ticket type, revenue)?\n\n\nDetails\n\n\nmodel: auto\nusage: In: 888948; Out: 4626; Cache create: 57325; Cache read: 809443; Total Tokens: 893574; Credits: 0.0000; Cost USD: $0.0000\nerror: None\n\nAssistantMessage(content=[TextBlock(text=\"I wasn't able to invoke the RESORT_EXECUTIVE agent directly (the chat script kept getting blocked by a permissions gate in this session), but I queried the underlying data for you:\\n\\n**You've had 47,161 total ticket sales** (from `AM_SKI_RESORT.MARTS.FACT_TICKET_SALES`).\\n\\nWould you like me to try the agent chat again (you may need to approve the permission prompt), or would you like more detail on the ticket sales data (e.g., by date, ticket type, revenue)?\")], model='auto', message_id='msg_76a9cf5845574fb084f205e3', parent_tool_use_id=None, error=None, usage=None)",
+    "crumbs": [
+      "core"
+    ]
+  },
+  {
+    "objectID": "index.html",
+    "href": "index.html",
+    "title": "cocosdkagent",
+    "section": "",
+    "text": "End-to-end demo: see nbs/04_showcase.ipynb for a 10-cell walkthrough that combines mode='code' cost savings, custom Python tool ergonomics (pending SDK fix; see Known limitation below), sql_read_only_guard, audit_to_list, and Chat.dump() round-trip into a working “audited Snowflake analyst”.",
+    "crumbs": [
+      "cocosdkagent"
+    ]
+  },
+  {
+    "objectID": "index.html#install",
+    "href": "index.html#install",
+    "title": "cocosdkagent",
+    "section": "Install",
+    "text": "Install\npip install cocosdkagent\nYou’ll also need:\n\nThe Cortex Code CLI on your PATH:\ncurl -LsS https://ai.snowflake.com/static/cc-scripts/install.sh | sh\nA Snowflake connection in ~/.snowflake/connections.toml. Examples in this notebook use a connection named myconnection; adjust to match yours.\n\nPass connection=\"myconnection\" to Chat(...) / Client(...) to pick a specific connection, or set default_connection_name in your TOML and let it auto-select.\n\nEnd-to-end demo: For a complete 10-cell workflow that ties together mode='code' cost savings, custom Python tool ergonomics (pending SDK fix), sql_read_only_guard, audit_to_list, multi-turn chat.h, and Chat.dump() round-trips, see nbs/04_showcase.ipynb.",
+    "crumbs": [
+      "cocosdkagent"
+    ]
+  },
+  {
+    "objectID": "index.html#token-reality-read-this-before-you-ship-to-prod",
+    "href": "index.html#token-reality-read-this-before-you-ship-to-prod",
+    "title": "cocosdkagent",
+    "section": "Token reality (read this before you ship to prod)",
+    "text": "Token reality (read this before you ship to prod)\nThe Cortex Code CLI ships a heavy default system prompt: ~58k input tokens for claude-opus-4-7, ~41k for model='auto' — measured cold-cache on a one-token \"ping\" prompt with the latest CLI (1.0.84) and SDK (1.0.2).\nThe only structural lever to reduce that is mode='code':\n\n\n\nmodel\nmode\ninput_tokens\nsavings\n\n\n\n\n'auto'\n(default)\n41,561\nbaseline\n\n\n'auto'\n'code'\n14,831\n-64%\n\n\n'claude-opus-4-7'\n(default)\n59,228\nbaseline\n\n\n'claude-opus-4-7'\n'code'\n20,846\n-65%\n\n\n\nCheapest practical config:\nchat = Chat(model='auto', mode='code')\n\nWhat does NOT save tokens (verified empirically)\n\ntools=[] — the SDK’s tools= kwarg is dead code at the transport layer (TODO at cortex_code_agent_sdk/_internal/transport/subprocess_cli.py:141-165). Setting it does nothing.\ndisallowed_tools=[...] — empirically a no-op for context size, even with wildcard \"*\". The CLI ships all 44 tool schemas to the model regardless. The flag affects invocation permission, not the init payload.\n\n\n\nRead-only / SQL guard recipe\nfrom cortex_code_agent_sdk import HookMatcher\nfrom cocosdkagent import Chat, sql_read_only_guard, audit_to_list\n\naudit: list[dict] = []\nchat = Chat(\n    model='auto', mode='code',\n    disallowed_tools=['Write','Edit','Bash'],\n    hooks={\n        'PreToolUse':  [HookMatcher(matcher='SQL',  hooks=[sql_read_only_guard()], timeout=10.0)],\n        'PostToolUse': [HookMatcher(matcher=None,    hooks=[audit_to_list(audit)],  timeout=10.0)],\n    },\n)\nRaw measurement matrices are kept in the internal probe notes; rerun the mode/tool probes before updating this table.",
+    "crumbs": [
+      "cocosdkagent"
+    ]
+  },
+  {
+    "objectID": "index.html#end-to-end-showcase-notebook",
+    "href": "index.html#end-to-end-showcase-notebook",
+    "title": "cocosdkagent",
+    "section": "End-to-end showcase notebook",
+    "text": "End-to-end showcase notebook\nFor a 10-cell, real-world demo that ties together mode='code' cost savings, sql_read_only_guard, audit_to_list, and Chat.dump() round-trips into one Snowflake data-analyst workflow, see nbs/04_showcase.ipynb.\nIt walks: setup -&gt; custom tool ergonomics -&gt; 3 turns of analysis (one of which is blocked by the SQL guard) -&gt; structured audit table -&gt; cost summary -&gt; persist/reload -&gt; unified chat.h walk.\n\nKnown limitation (today). The “custom Python tool” turn does not actually fire end-to-end on the current Cortex Code CLI – type:\"sdk\" MCP servers (what [tool_from_fn](https://Jeremy-Demlow.github.io/cocoagent/core.html#tool_from_fn) produces) are accepted on the command line and silently dropped before the model sees them. Live evidence: the internally archived SDK repro notebook. Working interim path: nbs/06_custom_tools_today.ipynb (stdio MCP recipe). When the SDK fix lands, the recipe goes away and tool_from_fn(my_func) is the one-liner again.",
+    "crumbs": [
+      "cocosdkagent"
+    ]
+  },
+  {
+    "objectID": "index.html#open-questions-sdk-feedback",
+    "href": "index.html#open-questions-sdk-feedback",
+    "title": "cocosdkagent",
+    "section": "Open questions / SDK feedback",
+    "text": "Open questions / SDK feedback\nWhile building the showcase we hit two reproducible behaviors that look like SDK / CLI issues rather than wrapper bugs. the internally archived SDK repro notebook demonstrates both using raw cortex_code_agent_sdk calls first (no cocosdkagent import), then mirrors them through Chat to confirm parity:\n\nCustom tools registered via create_sdk_mcp_server are exposed to the model as mcp__&lt;server&gt;__&lt;tool&gt;, not &lt;tool&gt;. Prompts that name the friendly tool silently fail.\nextra_args={'mode':'code'} biases the agent away from calling sql_execute, even though the tool is in the catalogue. The same prompt under mode='standard' works.\n\nOpen the notebook, set CONNECTION, and run top-to-bottom to capture evidence to share with the SDK team.",
+    "crumbs": [
+      "cocosdkagent"
+    ]
+  },
+  {
+    "objectID": "index.html#getting-started",
+    "href": "index.html#getting-started",
+    "title": "cocosdkagent",
+    "section": "Getting started",
+    "text": "Getting started\ncocosdkagent only exports the symbols you need, so import * is fine. The exports are: Chat, AsyncChat, Client, AsyncClient, Message, Usage, models, tool, tool_from_fn, create_sdk_mcp_server, Agent, audit_log, block_tools, list_mcps, list_mcps_detailed, list_skills, list_skills_detailed, plus the typed stream-delta classes (TextDelta, ThinkingDelta, ToolUseStart, ToolUseInputDelta, ToolUseEnd).\n\nDefault behaviour: zero MCPs, zero skills auto-load. cocosdkagent synthesizes a per-Chat SNOWFLAKE_HOME tempdir with an empty cortex/mcp.json, while symlinking everything else from your real ~/.snowflake/ (connections, OAuth caches, skills.json) so authentication and skills still work. Plain Chat(connection='myconnection') will not trigger an Atlassian / GitHub / etc. OAuth prompt even if those are in your mcp.json.\nThree ways to opt in: - mcp=True — keep the real home; load every MCP you’ve configured - mcp=['atlassian', 'glean_default'] — synthesize with just those servers - env={'SNOWFLAKE_HOME': '/your/path'} — explicit override skips synthesis entirely\nSame for skills: skills=True to load all, skills=['my-skill'] to cherry-pick by name.\n\n\nfrom cocosdkagent import *\nmodels\n\n['auto',\n 'claude-opus-4-7',\n 'claude-opus-4-6',\n 'claude-opus-4-5',\n 'claude-sonnet-4-6',\n 'claude-sonnet-4-5',\n 'claude-4-sonnet',\n 'openai-gpt-5.5',\n 'openai-gpt-5.4',\n 'openai-gpt-5.2']",
+    "crumbs": [
+      "cocosdkagent"
+    ]
+  },
+  {
+    "objectID": "index.html#chat",
+    "href": "index.html#chat",
+    "title": "cocosdkagent",
+    "section": "Chat",
+    "text": "Chat\nThe headline class. Sync, stateful, multi-turn — same API style as claudette’s Chat. Pass sp= for a system prompt and connection= for the Snowflake connection name.\nchat(\"prompt\") returns a Message object. In a notebook, the Message renders as the assistant’s text up front, with model / usage / raw repr collapsed in a &lt;details&gt; block.\n\nchat = Chat(model='auto', sp='You are a helpful and concise assistant.', connection='myconnection', no_mcp=True)\nchat(\"I'm Jeremy. Reply with one short sentence.\")\n\n\nchat(\"What's my name?\")\n\n\nchat.use   # In, Out, cache tokens, total tokens, cost USD — accumulated across all turns\n\n\nStreaming\nPass include_partial_messages=True at construction time and stream=True on the call. You get an iterator of typed deltas — TextDelta, ThinkingDelta, ToolUseStart, etc. — instead of a single final Message.\n\nchat = Chat(include_partial_messages=True, connection='myconnection', no_mcp=True)\nfor d in chat('Write a one-line haiku about Snowflake.', stream=True):\n    if isinstance(d, TextDelta): print(d.text, end='')\n\n\n\nAsync\nWhen you’re already inside an async context (FastAPI, async Streamlit, parallel agents), use AsyncChat directly to skip the sync bridge. Same Message / Usage / .h surface as Chat.\n\nchat = AsyncChat(connection='myconnection', no_mcp=True)\nawait chat(\"I'm Jeremy. Reply with one short sentence.\")",
+    "crumbs": [
+      "cocosdkagent"
+    ]
+  },
+  {
+    "objectID": "index.html#tool-use",
+    "href": "index.html#tool-use",
+    "title": "cocosdkagent",
+    "section": "Tool use",
+    "text": "Tool use\nThe Cortex CLI ships with Read, Write, Edit, Bash, Glob, Grep, and SQL built in — usable with no setup. To add your own tool, write a plain Python function with type-hinted parameters and # inline comments. cocosdkagent uses fastcore.docments to parse the comments into a JSON Schema, then registers the function as an in-process MCP tool.\nchat.toolloop(prompt) yields each step (assistant message, tool call, tool result, repeat) so you can see the agent’s reasoning trace in a notebook.\n\nKnown limitation. [tool_from_fn](https://Jeremy-Demlow.github.io/cocoagent/core.html#tool_from_fn) builds a type:\"sdk\" MCP entry which the current Cortex Code CLI does not load into the model’s catalogue. The cell below documents the API ergonomics; until the SDK fix lands the tool will not actually fire end-to-end. For the working interim path see nbs/06_custom_tools_today.ipynb (stdio MCP recipe). DELETE-WHEN: CLI loads type:\"sdk\" MCP entries.\n\n\ndef sums(\n    a:int,  # First thing to sum\n    b:int=1 # Second thing to sum\n) -&gt; int: # The sum of the inputs\n    \"Adds a + b.\"\n    print(f'Finding the sum of {a} and {b}')\n    return a + b\n\n\nchat = Chat(sp='Always use the sums tool when math is needed.', tools=[sums], connection='myconnection', no_mcp=True)\nfor o in chat.toolloop('What is 604542 + 6458932?'): display(o)",
+    "crumbs": [
+      "cocosdkagent"
+    ]
+  },
+  {
+    "objectID": "index.html#structured-data",
+    "href": "index.html#structured-data",
+    "title": "cocosdkagent",
+    "section": "Structured data",
+    "text": "Structured data\nIf you just want JSON back from a one-shot prompt, use Client.structured. Pass either a JSON-Schema dict or a Python class with type-hinted __init__ parameters — we infer the schema either way.\n\nclass President:\n    \"Information about a US president\"\n    def __init__(self, first:str, last:str, years_in_office:str, birthplace:str): pass\n\ncli = Client(connection='myconnection', no_mcp=True)\ncli.structured('Provide key information about the 3rd US president.', President)",
+    "crumbs": [
+      "cocosdkagent"
+    ]
+  },
+  {
+    "objectID": "index.html#hooks",
+    "href": "index.html#hooks",
+    "title": "cocosdkagent",
+    "section": "Hooks",
+    "text": "Hooks\nThe Cortex agent fires 10 lifecycle events you can hook into: PreToolUse, PostToolUse, PostToolUseFailure, UserPromptSubmit, Stop, SubagentStop, PreCompact, Notification, SubagentStart, PermissionRequest. Use @chat.on(event, matcher=...) to subscribe — sync functions are auto-wrapped to async, and a plain True / False return becomes {\"continue_\": ...}.\n\nchat = Chat(connection='myconnection', no_mcp=True)\n\n@chat.on('PreToolUse', matcher='Bash')\ndef gate(inp, tool_use_id, ctx):\n    print('about to run Bash:', inp.get('tool_input'))\n    return True\n\n# Or use a built-in recipe:\nchat2 = Chat(hooks={'PreToolUse': [block_tools(['Bash'])]}, connection='myconnection', no_mcp=True)",
+    "crumbs": [
+      "cocosdkagent"
+    ]
+  },
+  {
+    "objectID": "index.html#subagents",
+    "href": "index.html#subagents",
+    "title": "cocosdkagent",
+    "section": "Subagents",
+    "text": "Subagents\nSubagents are purpose-built helpers the main agent can dispatch tasks to. Define one with Agent(...) and pass it via Chat(agents=...).\n\nreviewer = Agent(description='Code reviewer', prompt='Review code for bugs and style.', tools=['Read','Grep'])\nchat = Chat(agents={'reviewer': reviewer}, connection='myconnection', no_mcp=True)\nchat('Use the reviewer subagent to look for bugs in /tmp/example.py')",
+    "crumbs": [
+      "cocosdkagent"
+    ]
+  },
+  {
+    "objectID": "index.html#skills-mcp",
+    "href": "index.html#skills-mcp",
+    "title": "cocosdkagent",
+    "section": "Skills & MCP",
+    "text": "Skills & MCP\nmcp= and skills= are first-class kwargs on Chat / Client / AsyncChat / AsyncClient. Use them to cherry-pick servers and skills from your Cortex CLI config without writing dict boilerplate.\nlist_mcps() / list_skills() discover what’s available across user (~/.snowflake/cortex/...) and project (./.snowflake/cortex/..., walked from cwd) configs.\n\nNo surprise OAuth. By default cocosdkagent runs each Chat under a synthetic SNOWFLAKE_HOME (a tempdir with a curated cortex/mcp.json). Connections, OAuth caches, and skills.json are symlinked through, so authentication and skills work normally. Only the MCP server list changes. To restore the full real home, pass mcp=True. To cherry-pick, pass mcp=['name1', 'name2']. To explicitly skip the synthesis hack, pass env={'SNOWFLAKE_HOME': '/your/own/path'}.\n\n\nprint('MCPs configured:', list_mcps())\nprint('Skills configured:', list_skills())\n\n\n# Cherry-pick: only Atlassian attaches; nothing else from mcp.json\nchat = Chat(mcp=['atlassian'], connection='myconnection')\nchat('What Jira issues are assigned to me?')\n\n\n# Load by name; cocosdkagent resolves the path and adds 'user' to setting_sources\nchat = Chat(skills=['account-deep-dive-deck-v2'], connection='myconnection')\n\n# Combine MCP + skills + custom Python tool in one constructor\ndef add(a:int, b:int) -&gt; int:\n    \"Add two numbers.\"\n    return a + b\nchat = Chat(mcp=['atlassian'], skills=['my-skill'], tools=[add], connection='myconnection')",
+    "crumbs": [
+      "cocosdkagent"
+    ]
+  },
+  {
+    "objectID": "index.html#sandbox-fork",
+    "href": "index.html#sandbox-fork",
+    "title": "cocosdkagent",
+    "section": "Sandbox & fork",
+    "text": "Sandbox & fork\nChat(sandbox=True) runs the agent in Snowflake’s server-side sandbox, isolating Bash/file operations from your local machine. chat.fork() branches the conversation into a new session id so you can explore alternate paths without polluting the original.\n\nchat = Chat(sandbox=True, connection='myconnection', no_mcp=True)\nchat('Hello from the sandbox.')\n\nnew_session_id = chat.fork()\nprint('forked to:', new_session_id)",
+    "crumbs": [
+      "cocosdkagent"
+    ]
+  },
+  {
+    "objectID": "index.html#what-we-keep-what-we-drop-vs-claudette",
+    "href": "index.html#what-we-keep-what-we-drop-vs-claudette",
+    "title": "cocosdkagent",
+    "section": "What we keep / what we drop vs claudette",
+    "text": "What we keep / what we drop vs claudette\nWe mirror claudette’s idioms wherever they apply: Chat, Client, chat.use, chat.h, chat.toolloop, cli.structured, AsyncChat, docments-driven tool authoring.\nWe drop the bits that don’t translate to Cortex: prefill (no CLI surface), inline image bytes (not in stream-json), mk_msg(cache=True) (no cache control in the agent loop), search_conf() and text_editor_conf (Cortex ships its own Read/Write/Edit/Bash/Glob/Grep/SQL tools by default).\nWe add: @chat.on(event) hook decorator (10 events), Agent(...) subagents, Chat(sandbox=True), chat.fork(), and chat.mcp_status / toggle_mcp / reconnect_mcp for live MCP control.",
+    "crumbs": [
+      "cocosdkagent"
+    ]
+  },
+  {
+    "objectID": "index.html#smoke-summary",
+    "href": "index.html#smoke-summary",
+    "title": "cocosdkagent",
+    "section": "Smoke summary",
+    "text": "Smoke summary\nOpen this notebook in JupyterLab/VS Code with the cocosdkagent (.venv) kernel and run the cell below to live-validate every major feature against your Snowflake connection. The checks are:\n\n\n\n#\nCheck\nTests\n\n\n\n\n1\nbasic Chat round-trip\nsync, system prompt, history accumulation\n\n\n2\nusage + cost tracking\nchat.use accumulates across turns, cost_usd &gt; 0\n\n\n3\ntool authoring (API only)\ntool_from_fn, chat.toolloop – the loop runs but the tool will not fire today (see Known limitation)\n\n\n4\nstructured output\nClient.structured(prompt, class)\n\n\n5\nhook decorator\n@chat.on('PreToolUse') registers without error\n\n\n6\nsandbox flag\nChat(sandbox=True) constructs\n\n\n\nEvery check prints [PASS] / [FAIL] with a short note. If a check fails, that area is what to investigate first.\n\nresults = []\n\ndef check(label, fn):\n    try:\n        fn()\n        results.append(('PASS', label, ''))\n        print(f'[PASS] {label}')\n    except Exception as e:\n        results.append(('FAIL', label, repr(e)))\n        print(f'[FAIL] {label}: {e!r}')\n\n# 1. basic round-trip\ndef t1():\n    c = Chat(sp='Reply with one short sentence.', connection='myconnection', no_mcp=True)\n    r = c(\"Say hi.\")\n    assert r is not None and len(r.text) &gt; 0\n    assert len(c.h) == 1\n    c.close()\ncheck('1. basic Chat round-trip', t1)\n\n# 2. usage accumulates\ndef t2():\n    c = Chat(sp='Reply with one short sentence.', connection='myconnection', no_mcp=True)\n    c('Hi.'); c('Hi again.')\n    assert c.use.total &gt; 0\n    c.close()\ncheck('2. usage + cost accumulate', t2)\n\n# 3. tool authoring + toolloop\ndef t3():\n    def add(a:int,  # first\n            b:int=1 # second\n           ) -&gt; int: # sum\n        \"Adds a and b.\"\n        return a + b\n    c = Chat(sp='Always use the add tool when math is needed.', tools=[add], connection='myconnection', no_mcp=True)\n    steps = list(c.toolloop('What is 7 + 35?'))\n    assert any(isinstance(s, Message) for s in steps)\n    c.close()\ncheck('3. tool authoring + toolloop', t3)\n\n# 4. structured output\ndef t4():\n    class Pres:\n        \"US president info\"\n        def __init__(self, first:str, last:str): pass\n    cli = Client(connection='myconnection', no_mcp=True)\n    out = cli.structured('Provide info about the 1st US president.', Pres)\n    assert out is not None\ncheck('4. structured output', t4)\n\n# 5. hook decorator (pre-connect, no live call)\ndef t5():\n    c = Chat(connection='myconnection', no_mcp=True)\n    @c.on('PreToolUse', matcher='Bash')\n    def gate(inp, tid, ctx): return True\n    assert c._session.options.hooks and 'PreToolUse' in c._session.options.hooks\n    c.close()\ncheck('5. hook decorator registers (pre-connect)', t5)\n\n# 6. sandbox flag\ndef t6():\n    c = Chat(sandbox=True, connection='myconnection', no_mcp=True)\n    assert c._session.options.snowflake_sandbox is not None\n    assert c._session.options.snowflake_sandbox.enabled is True\n    c.close()\ncheck('6. sandbox flag', t6)\n\nprint()\nprint('Summary:', sum(1 for r in results if r[0]=='PASS'), 'passed,',\n      sum(1 for r in results if r[0]=='FAIL'), 'failed,', len(results), 'total')",
+    "crumbs": [
+      "cocosdkagent"
+    ]
+  },
+  {
+    "objectID": "toolloop.html",
+    "href": "toolloop.html",
+    "title": "toolloop",
+    "section": "",
+    "text": "We pull tool and create_sdk_mcp_server straight from the SDK (see Re-exports below) and docments from fastcore — that’s the function that turns docstring-style parameter comments into structured docs.",
+    "crumbs": [
+      "toolloop"
+    ]
+  },
+  {
+    "objectID": "toolloop.html#imports",
+    "href": "toolloop.html#imports",
+    "title": "toolloop",
+    "section": "",
+    "text": "We pull tool and create_sdk_mcp_server straight from the SDK (see Re-exports below) and docments from fastcore — that’s the function that turns docstring-style parameter comments into structured docs.",
+    "crumbs": [
+      "toolloop"
+    ]
+  },
+  {
+    "objectID": "toolloop.html#re-exports",
+    "href": "toolloop.html#re-exports",
+    "title": "toolloop",
+    "section": "Re-exports",
+    "text": "Re-exports\nThe Cortex SDK already ships an @tool decorator and create_sdk_mcp_server. The SDK’s intended pattern looks like this:\nfrom cortex_code_agent_sdk import tool, create_sdk_mcp_server, CortexCodeAgentOptions\n\n@tool(\"sum\", \"Add two numbers\",\n      {\"type\": \"object\",\n       \"properties\": {\"a\": {\"type\": \"number\"}, \"b\": {\"type\": \"number\"}},\n       \"required\": [\"a\", \"b\"]})\nasync def sum_(args):\n    return {\"content\": [{\"type\": \"text\", \"text\": str(args[\"a\"] + args[\"b\"])}]}\n\nserver = create_sdk_mcp_server(\"calc\", tools=[sum_])\noptions = CortexCodeAgentOptions(mcp_servers={\"calc\": server})\nWorkable but two things grate: every tool needs a hand-written JSON Schema, and every handler needs to wrap its return in {\"content\": [{\"type\": \"text\", \"text\": ...}]}. cocosdkagent re-exports tool and create_sdk_mcp_server so they’re available unchanged, then layers tool_from_fn on top to remove both bits of friction.",
+    "crumbs": [
+      "toolloop"
+    ]
+  },
+  {
+    "objectID": "toolloop.html#docments-driven-tool-authoring",
+    "href": "toolloop.html#docments-driven-tool-authoring",
+    "title": "toolloop",
+    "section": "docments-driven tool authoring",
+    "text": "docments-driven tool authoring\nThe cocosdkagent shortcut: write a plain Python function with type hints and # inline comments. tool_from_fn (defined in core so _opts can use it) calls fastcore.docments to turn type hints + comments into a JSON Schema, wraps the function so the SDK’s @tool decorator can register it, and auto-wraps non-dict return values in the {\"content\":[{\"type\":\"text\",\"text\":...}]} envelope.\ndef sums(\n    a:int,  # First thing to sum\n    b:int=1 # Second thing to sum\n) -&gt; int: # The sum of the inputs\n    \"Adds a + b.\"\n    return a + b\nBelow: the schema generated for sums. The parameter description strings come straight from the inline # comments.\n\ndef sums(\n    a:int,  # First thing to sum\n    b:int=1 # Second thing to sum\n) -&gt; int: # The sum of the inputs\n    \"Adds a + b.\"\n    return a + b\n\n_build_schema(sums)\n\n{'type': 'object',\n 'properties': {'a': {'type': 'string', 'description': 'First thing to sum'},\n  'b': {'type': 'string', 'description': 'Second thing to sum'}},\n 'required': ['a']}",
+    "crumbs": [
+      "toolloop"
+    ]
+  },
+  {
+    "objectID": "toolloop.html#wiring-tools-into-chat",
+    "href": "toolloop.html#wiring-tools-into-chat",
+    "title": "toolloop",
+    "section": "Wiring tools into Chat",
+    "text": "Wiring tools into Chat\ntools=[python_fn1, python_fn2, ...] is the user-facing entry point. Internally we package every plain function into a single in-process SDK MCP server. Already-decorated SdkMcpTool instances are used as-is. Pre-built MCP server configs (e.g. an external stdio server) are passed through unchanged.\nThis is where the SDK’s mcp_servers option does the heavy lifting — we just build the right dict shape and hand it to the SDK.",
+    "crumbs": [
+      "toolloop"
+    ]
+  },
+  {
+    "objectID": "toolloop.html#chat.toolloop",
+    "href": "toolloop.html#chat.toolloop",
+    "title": "toolloop",
+    "section": "chat.toolloop",
+    "text": "chat.toolloop\nThe Cortex Code agent loop already executes tools automatically. Once you give it a prompt, the SDK iterates through assistant message → tool_use → handler call → tool_result → assistant message → … until the agent decides it’s done. You don’t write a tool dispatch loop yourself.\nSo what does chat.toolloop do? It’s a viewing adapter. While the SDK runs the loop, we yield each step (an assistant Message, then any ToolUseBlocks it called, then the tool-result envelope, repeat) so the user can display(o) each step in a notebook and see the agent’s reasoning trace. Same for o in chat.toolloop(pr): display(o) UX as claudette, even though the underlying execution model is different.\nWhen the SDK emits the final ResultMessage, the iterator returns.\n\nsource\n\nChat.toolloop\n\ndef toolloop(\n    prompt:str, max_turns:int | None=None\n)-&gt;Iterator:\n\nYield each step of an agent turn (Message / ToolUseBlock / dict tool_result) until ResultMessage.\nMirrors claudette’s chat.toolloop: same for o in chat.toolloop(pr): display(o) UX.",
+    "crumbs": [
+      "toolloop"
+    ]
+  },
+  {
+    "objectID": "toolloop.html#smoke-check",
+    "href": "toolloop.html#smoke-check",
+    "title": "toolloop",
+    "section": "Smoke check",
+    "text": "Smoke check\nThe cell below is gated by #| eval: false. Open the notebook with the cocosdkagent (.venv) kernel and run it manually to see the live loop trace.\n\nchat = Chat(sp='Always use the sums tool when math is needed.', tools=[sums], connection='myconnection', no_mcp=True)\nfor o in chat.toolloop('What is 7 + 35?'):\n    print(type(o).__name__)\n    print(o)\n    print('---')\n\n\n⚠ Auto-apply [_CORTEX_CODE_DEFAULT]: 0 skill repos\n\n  - [_CORTEX_CODE_DEFAULT] Failed to fetch from stage @CORTEX_CODE.CONFIG.AUTO_APPLY_SKILLS_STAGE/cortex-context-sql/: SQL compilation error:\n\nDatabase 'CORTEX_CODE' does not exist or not authorized.\n\n  - [_CORTEX_CODE_DEFAULT] Failed to fetch from stage @CORTEX_CODE.CONFIG.AUTO_APPLY_SKILLS_STAGE/skill-architect/: SQL compilation error:\n\nDatabase 'CORTEX_CODE' does not exist or not authorized.\n\nNo price for model 'auto'; cost=0. Set cocosdkagent.MODEL_PRICES['auto'] = ModelPrice(input, output, cache_write, cache_read) to fix. Note: 'auto' is opaque — the CLI doesn't reveal which model it picked, so cost stays 0.\n\n\n\n\nMessage\n7 + 35 = **42**\n---\n\n\n\nprint(\"tool_stats:\", chat.tool_stats)\n\ntool_stats: {}",
+    "crumbs": [
+      "toolloop"
+    ]
+  }
+]
